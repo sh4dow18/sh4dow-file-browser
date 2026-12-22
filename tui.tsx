@@ -282,7 +282,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   })
   const filesOpen = () => layout.open
 
-  const [expanded, setExpanded] = createSignal<string[]>([])
+  const [expanded, setExpanded] = createSignal<Set<string>>(new Set())
   const [dirs, setDirs] = createSignal<Record<string, Entry[]>>({})
   const [index, setIndex] = createSignal(0)
   const [version, setVersion] = createSignal(0)
@@ -313,7 +313,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   createEffect(
     on(root, (dir) => {
       setDirs({})
-      setExpanded([])
+      setExpanded(new Set<string>())
       setIndex(0)
       loadDir(dir)
     }),
@@ -327,7 +327,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
         const entry = entries[i]
         const target = path.join(dir, entry.name)
         out.push({ path: target, name: entry.name, depth, dir: entry.dir, guides: parentGuides })
-        if (entry.dir && expanded().includes(target)) walk(target, depth + 1, [...parentGuides, i < entries.length - 1])
+        if (entry.dir && expanded().has(target)) walk(target, depth + 1, [...parentGuides, i < entries.length - 1])
       }
     }
     walk(root(), 0, [])
@@ -398,7 +398,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     const row = selected()
     if (!row) return
     if (row.dir) {
-      setExpanded((prev) => (prev.includes(row.path) ? prev.filter((item) => item !== row.path) : [...prev, row.path]))
+      setExpanded((prev) => {
+        const next = new Set(prev)
+        if (next.has(row.path)) next.delete(row.path)
+        else next.add(row.path)
+        return next
+      })
       loadDir(row.path)
     }
   }
@@ -406,8 +411,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const collapse = () => {
     const row = selected()
     if (!row) return
-    if (row.dir && expanded().includes(row.path)) {
-      setExpanded((prev) => prev.filter((item) => item !== row.path))
+    if (row.dir && expanded().has(row.path)) {
+      setExpanded((prev) => {
+        const next = new Set(prev)
+        next.delete(row.path)
+        return next
+      })
       return
     }
     const parent = path.dirname(row.path)
@@ -654,7 +663,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
               },
             }}
           >
-            <For each={rows()}>
+            <Index each={rows()}>
               {(row, position) => (
                 <box
                   height={1}
@@ -663,52 +672,52 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                   paddingLeft={3}
                   width={listWidth()}
                   minWidth="100%"
-                  backgroundColor={position() === index() ? theme.text.action.primary.selected : undefined}
+                  backgroundColor={position === index() ? theme.text.action.primary.selected : undefined}
                   onMouseUp={() => {
                     if (editing()) return
-                    setIndex(position())
+                    setIndex(position)
                     props.panel.focus()
-                    if (row.dir) activate()
+                    if (row().dir) activate()
                   }}
                 >
                   {(() => {
-                    const active = position() === index()
-                    const icon = iconFor(row, expanded().includes(row.path), theme)
+                    const active = () => position === index()
+                    const icon = () => iconFor(row(), expanded().has(row().path), theme)
                     return (
                       <>
-                        <Index each={row.guides}>
+                        <Index each={row().guides}>
                           {(continues) => (
-                            <text fg={active ? "black" : theme.text.muted} wrapMode="none" flexShrink={0}>
+                            <text fg={active() ? "black" : theme.text.muted} wrapMode="none" flexShrink={0}>
                               {continues() ? "│ " : "  "}
                             </text>
                           )}
                         </Index>
                         <text
-                          fg={active ? "black" : icon.color}
+                          fg={active() ? "black" : icon().color}
                           wrapMode="none"
                           flexShrink={0}
                         >
-                          {icon.glyph}{" "}
+                          {icon().glyph}{" "}
                         </text>
                         <text
                           fg={
-                            active
+                            active()
                               ? "black"
-                              : row.dir
+                              : row().dir
                                 ? theme.text.action.secondary.base
                                 : theme.text.base
                           }
-                          attributes={active ? TextAttributes.BOLD : undefined}
+                          attributes={active() ? TextAttributes.BOLD : undefined}
                           wrapMode="none"
                         >
-                          {row.name}
+                          {row().name}
                         </text>
                       </>
                     )
                   })()}
                 </box>
               )}
-            </For>
+            </Index>
           </scrollbox>
 
           <Show when={selected()?.dir === false}>
