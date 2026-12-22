@@ -1,0 +1,803 @@
+/** @jsxImportSource @opentui/solid */
+import { Plugin } from "@opencode/plugin/tui"
+import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
+import { SyntaxStyle, TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import { readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import path from "node:path"
+
+const ROUTE = "sh4dow-file-browser"
+
+const IGNORED = new Set([
+  "node_modules",
+  ".git",
+  "dist",
+  "build",
+  "out",
+  ".cache",
+  ".next",
+  ".turbo",
+  ".svelte-kit",
+  "target",
+  "vendor",
+  "__pycache__",
+  ".venv",
+])
+
+const PREVIEW_LINES = 500
+const PREVIEW_COLS = 400
+
+const PHOTO_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp"])
+const VIDEO_EXTS = new Set(["mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "ts", "ogv", "3gp"])
+const EXTERNAL_EXTS = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "epub"])
+
+const FILETYPES: Record<string, string> = {
+  ts: "typescript",
+  tsx: "tsx",
+  js: "javascript",
+  jsx: "jsx",
+  mjs: "javascript",
+  cjs: "javascript",
+  json: "json",
+  jsonc: "json",
+  md: "markdown",
+  mdx: "markdown",
+  py: "python",
+  rs: "rust",
+  go: "go",
+  html: "html",
+  htm: "html",
+  css: "css",
+  scss: "scss",
+  yaml: "yaml",
+  yml: "yaml",
+  toml: "toml",
+  ini: "ini",
+  sh: "bash",
+  bash: "bash",
+  zsh: "bash",
+  ps1: "powershell",
+  sql: "sql",
+  c: "c",
+  h: "c",
+  cpp: "cpp",
+  cc: "cpp",
+  hpp: "cpp",
+  java: "java",
+  kt: "kotlin",
+  lua: "lua",
+  php: "php",
+  rb: "ruby",
+  swift: "swift",
+  xml: "xml",
+}
+
+const CODE_EXTS = new Set(["ts", "tsx", "js", "jsx", "mjs", "cjs"])
+const DATA_EXTS = new Set(["json", "jsonc", "yaml", "yml", "toml", "ini"])
+const SHELL_EXTS = new Set(["sh", "bash", "zsh", "ps1"])
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "ico", "bmp"])
+const DOC_EXTS = new Set(["md", "mdx", "markdown"])
+
+const extOf = (name: string) => path.extname(name).slice(1).toLowerCase()
+const filetypeFor = (name: string) => FILETYPES[extOf(name)] ?? "text"
+
+const FOLDER_ICON = "\ue5ff"
+const FOLDER_OPEN_ICON = "\ue5fe"
+const FILE_ICON = "\uf15b"
+
+const ICONS: Record<string, string> = {
+  ts: "\ue628",
+  tsx: "\ue7ba",
+  js: "\ue60c",
+  jsx: "\ue625",
+  mjs: "\ue60c",
+  cjs: "\ue60c",
+  json: "\ue60b",
+  jsonc: "\ue60b",
+  md: "\uf48a",
+  mdx: "\uf48a",
+  yaml: "\ue8eb",
+  yml: "\ue8eb",
+  toml: "\ue6b2",
+  ini: "\ue615",
+  sh: "\ue795",
+  bash: "\ue760",
+  zsh: "\ue795",
+  ps1: "\u{f0a0a}",
+  py: "\ue606",
+  rs: "\ue68b",
+  go: "\ue627",
+  html: "\ue736",
+  htm: "\ue60e",
+  css: "\ue6b8",
+  scss: "\ue603",
+  sql: "\ue706",
+  c: "\ue61e",
+  h: "\uf0fd",
+  cpp: "\ue61d",
+  cc: "\ue61d",
+  hpp: "\uf0fd",
+  java: "\ue738",
+  kt: "\ue634",
+  lua: "\ue620",
+  php: "\ue608",
+  rb: "\ue791",
+  swift: "\ue755",
+  xml: "\u{f05c0}",
+  png: "\ue60d",
+  jpg: "\ue60d",
+  jpeg: "\ue60d",
+  gif: "\ue60d",
+  svg: "\u{f0721}",
+  webp: "\ue60d",
+  ico: "\ue60d",
+  bmp: "\ue60d",
+  lock: "\ue672",
+  txt: "\u{f0219}",
+  pdf: "\ueaeb",
+  zip: "\uf410",
+  log: "\u{f0331}",
+  makefile: "\ue779",
+}
+
+function iconFor(row: Row, open: boolean, theme: Plugin.Context["theme"]) {
+  if (row.dir) return { glyph: open ? FOLDER_OPEN_ICON : FOLDER_ICON, color: theme.text.action.secondary.base }
+  const ext = extOf(row.name)
+  const glyph = ICONS[ext] ?? FILE_ICON
+  if (DOC_EXTS.has(ext)) return { glyph, color: theme.markdown.link }
+  if (CODE_EXTS.has(ext)) return { glyph, color: theme.syntax.function }
+  if (DATA_EXTS.has(ext)) return { glyph, color: theme.syntax.number }
+  if (SHELL_EXTS.has(ext)) return { glyph, color: theme.syntax.string }
+  if (IMAGE_EXTS.has(ext)) return { glyph, color: theme.syntax.type }
+  return { glyph, color: theme.text.muted }
+}
+
+function createSyntaxStyle(theme: Plugin.Context["theme"], owner: any) {
+  const rule = (scope: string[], foreground: any, extra: Record<string, any> = {}) => ({
+    scope,
+    style: { foreground, ...extra },
+  })
+  const syntax = theme.syntax
+  const markdown = theme.markdown
+  const feedback = theme.text.feedback
+  const rules = [
+    rule(["default"], theme.text.base),
+    rule(["comment", "comment.documentation"], syntax.comment, { italic: true }),
+    rule(["string", "symbol", "character", "character.special"], syntax.string),
+    rule(["number", "boolean", "constant", "float"], syntax.number),
+    rule(["keyword", "keyword.return", "keyword.conditional", "keyword.repeat", "keyword.coroutine"], syntax.keyword, {
+      italic: true,
+    }),
+    rule(["keyword.type"], syntax.type, { bold: true, italic: true }),
+    rule(["keyword.function", "function.method", "function", "constructor"], syntax.function),
+    rule(["keyword.import", "string.escape", "string.regexp", "tag.attribute", "keyword.export"], syntax.keyword),
+    rule(["operator", "keyword.operator", "punctuation.delimiter"], syntax.operator),
+    rule(["variable", "variable.parameter", "property", "parameter", "field"], syntax.variable),
+    rule(["variable.member", "function.method.call", "function.call"], syntax.function),
+    rule(["type", "module", "class", "namespace"], syntax.type),
+    rule(["punctuation", "punctuation.bracket"], syntax.punctuation),
+    rule(
+      ["variable.builtin", "type.builtin", "function.builtin", "constant.builtin", "variable.super", "tag"],
+      feedback.error.base,
+    ),
+    rule(["attribute", "annotation"], feedback.warning.base),
+    rule(["comment.error"], feedback.error.base, { bold: true, italic: true }),
+    rule(["comment.warning"], feedback.warning.base, { bold: true, italic: true }),
+    rule(["comment.todo", "comment.note"], feedback.info.base, { bold: true, italic: true }),
+    rule(["error"], feedback.error.base, { bold: true }),
+    rule(
+      [
+        "markup.heading",
+        "markup.heading.1",
+        "markup.heading.2",
+        "markup.heading.3",
+        "markup.heading.4",
+        "markup.heading.5",
+        "markup.heading.6",
+      ],
+      markdown.heading,
+      { bold: true },
+    ),
+    rule(["markup.bold", "markup.strong"], markdown.strong, { bold: true }),
+    rule(["markup.italic"], markdown.emphasis, { italic: true }),
+    rule(["markup.quote"], markdown.blockQuote, { italic: true }),
+    rule(["markup.raw", "markup.raw.block"], markdown.code),
+    rule(["markup.link", "markup.link.url", "string.special.url"], markdown.link, { underline: true }),
+    rule(["markup.list"], markdown.listItem),
+    rule(["debug"], theme.text.muted),
+  ]
+  return SyntaxStyle.fromTheme(rules as any, owner)
+}
+
+type Entry = { name: string; dir: boolean }
+type Row = { path: string; name: string; depth: number; dir: boolean }
+
+interface Controller {
+  enabled: () => boolean
+  keys: () => KeymapCommand[]
+}
+
+const [controller, setController] = createSignal<Controller>()
+
+function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
+  const context = props.context
+  const theme = context.theme
+  const syntax = createSyntaxStyle(theme, context.renderer.nativeScene as any)
+  onCleanup(() => {
+    try {
+      syntax.destroy()
+    } catch {}
+  })
+
+  const session = () => context.data.session.get(props.panel.sessionID)
+  const location = () => session()?.location ?? context.data.location.default()
+  const root = () => location().directory
+
+  const [layout, updateLayout] = context.storage.memory<{ open: boolean }>("layout", {
+    initial: { open: false },
+  })
+  const filesOpen = () => layout.open
+
+  const [expanded, setExpanded] = createSignal<string[]>([])
+  const [dirs, setDirs] = createSignal<Record<string, Entry[]>>({})
+  const [index, setIndex] = createSignal(0)
+  const [version, setVersion] = createSignal(0)
+  const [editing, setEditing] = createSignal<{ path: string; text: string } | null>(null)
+  let editor: TextareaRenderable | undefined
+  onCleanup(() => (editor = undefined))
+
+  let listScroll: ScrollBoxRenderable | undefined
+  let previewScroll: ScrollBoxRenderable | undefined
+
+  const loadDir = (dir: string) => {
+    if (dirs()[dir]) return
+    let entries: Entry[] = []
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => !IGNORED.has(entry.name))
+        .map((entry) => ({ name: entry.name, dir: entry.isDirectory() }))
+        .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
+    } catch {
+      entries = []
+    }
+    setDirs((prev) => ({ ...prev, [dir]: entries }))
+  }
+
+  onMount(() => loadDir(root()))
+
+  const rows = createMemo(() => {
+    const out: Row[] = []
+    const walk = (dir: string, depth: number) => {
+      for (const entry of dirs()[dir] ?? []) {
+        const target = path.join(dir, entry.name)
+        out.push({ path: target, name: entry.name, depth, dir: entry.dir })
+        if (entry.dir && expanded().includes(target)) walk(target, depth + 1)
+      }
+    }
+    walk(root(), 0)
+    return out
+  })
+
+  const selected = () => rows()[Math.max(0, Math.min(index(), rows().length - 1))]
+
+  const isImage = (row: Row | undefined) => !!row && !row.dir && PHOTO_EXTS.has(extOf(row.name))
+  const isVideo = (row: Row | undefined) => !!row && !row.dir && VIDEO_EXTS.has(extOf(row.name))
+  const isExternal = (row: Row | undefined) => !!row && !row.dir && EXTERNAL_EXTS.has(extOf(row.name))
+
+  const preview = createMemo(() => {
+    version()
+    const row = selected()
+    if (!row) return { text: "", note: "sin archivos", binary: false }
+    if (row.dir) return { text: "", note: "", binary: false }
+    if (isImage(row)) return { text: "", note: "imagen", binary: true }
+    if (isVideo(row)) return { text: "", note: "video", binary: true }
+    if (isExternal(row)) return { text: "", note: extOf(row.name), binary: true }
+    try {
+      const text = readFileSync(row.path, "utf8")
+      if (text.includes("\0")) return { text: "", note: "binario", binary: true }
+      const all = text.split(/\r?\n/)
+      const lines = all.slice(0, PREVIEW_LINES).map((line) => (line.length > PREVIEW_COLS ? `${line.slice(0, PREVIEW_COLS)}…` : line))
+      return {
+        text: lines.join("\n"),
+        note: all.length > PREVIEW_LINES ? `primeras ${PREVIEW_LINES} de ${all.length} líneas` : `${all.length} líneas`,
+        binary: false,
+      }
+    } catch (error) {
+      return { text: "", note: `no se pudo leer: ${error instanceof Error ? error.message : String(error)}`, binary: false }
+    }
+  })
+
+  const canEdit = () => {
+    const row = selected()
+    return !!row && !row.dir && !preview().binary
+  }
+
+  const previewWidth = createMemo(() => {
+    let max = 1
+    for (const line of preview().text.split("\n")) max = Math.max(max, line.length)
+    return max
+  })
+
+  const listWidth = createMemo(() => {
+    let max = 1
+    for (const row of rows()) max = Math.max(max, 6 + row.depth * 2 + row.name.length)
+    return max
+  })
+
+  const mcpList = () => context.data.location.mcp.server.list(location()) ?? []
+
+  const move = (delta: number) => {
+    const total = rows().length
+    if (!total) return
+    setIndex((current) => Math.max(0, Math.min(total - 1, current + delta)))
+  }
+
+  const activate = () => {
+    const row = selected()
+    if (!row) return
+    if (row.dir) {
+      setExpanded((prev) => (prev.includes(row.path) ? prev.filter((item) => item !== row.path) : [...prev, row.path]))
+      loadDir(row.path)
+    }
+  }
+
+  const collapse = () => {
+    const row = selected()
+    if (!row) return
+    if (row.dir && expanded().includes(row.path)) {
+      setExpanded((prev) => prev.filter((item) => item !== row.path))
+      return
+    }
+    const parent = path.dirname(row.path)
+    if (parent === root()) return
+    const target = rows().findIndex((item) => item.path === parent)
+    if (target >= 0) setIndex(target)
+  }
+
+  const toggleFiles = () => {
+    void updateLayout((draft) => {
+      draft.open = !draft.open
+    })
+    props.panel.focus()
+    if (!filesOpen()) loadDir(root())
+  }
+
+  const refresh = () => {
+    setDirs({})
+    setVersion((value) => value + 1)
+    loadDir(root())
+  }
+
+  const startEdit = () => {
+    const row = selected()
+    if (!row || row.dir || isImage(row)) return
+    try {
+      const text = readFileSync(row.path, "utf8")
+      if (text.includes("\0")) return
+      setEditing({ path: row.path, text })
+    } catch {}
+  }
+
+  const saveEdit = () => {
+    const file = editing()
+    if (!file) return
+    try {
+      writeFileSync(file.path, editor?.plainText ?? file.text)
+    } catch {
+      return
+    }
+    setEditing(null)
+    setVersion((value) => value + 1)
+    props.panel.focus()
+  }
+
+  const cancelEdit = () => {
+    setEditing(null)
+    props.panel.focus()
+  }
+
+  const openExternally = () => {
+    const row = selected()
+    if (!row || row.dir) return
+    try {
+      const options = { detached: true, stdio: "ignore" as const }
+      if (process.platform === "win32") spawn("cmd", ["/c", "start", "", row.path], options).unref()
+      else if (process.platform === "darwin") spawn("open", [row.path], options).unref()
+      else spawn("xdg-open", [row.path], options).unref()
+    } catch {}
+  }
+
+  const close = () => props.panel.close()
+
+  const commands: KeymapCommand[] = [
+    { id: "sh4dow-file-browser.down", title: "Siguiente archivo", bind: "down,j", run: () => move(1) },
+    { id: "sh4dow-file-browser.up", title: "Archivo anterior", bind: "up,k", run: () => move(-1) },
+    { id: "sh4dow-file-browser.enter", title: "Abrir / colapsar", bind: "enter,right,l", run: activate },
+    { id: "sh4dow-file-browser.left", title: "Colapsar / subir", bind: "left,h", run: collapse },
+    {
+      id: "sh4dow-file-browser.scroll-x-left",
+      title: "Scroll horizontal a la izquierda",
+      bind: "shift+left",
+      run: () => listScroll?.scrollBy({ x: -4, y: 0 }),
+    },
+    {
+      id: "sh4dow-file-browser.scroll-x-right",
+      title: "Scroll horizontal a la derecha",
+      bind: "shift+right",
+      run: () => listScroll?.scrollBy({ x: 4, y: 0 }),
+    },
+    {
+      id: "sh4dow-file-browser.preview-left",
+      title: "Preview: scroll a la izquierda",
+      bind: "alt+left",
+      run: () => previewScroll?.scrollBy({ x: -4, y: 0 }),
+    },
+    {
+      id: "sh4dow-file-browser.preview-right",
+      title: "Preview: scroll a la derecha",
+      bind: "alt+right",
+      run: () => previewScroll?.scrollBy({ x: 4, y: 0 }),
+    },
+    {
+      id: "sh4dow-file-browser.preview-up",
+      title: "Preview: scroll arriba",
+      bind: "alt+up",
+      run: () => previewScroll?.scrollBy({ x: 0, y: -1 }),
+    },
+    {
+      id: "sh4dow-file-browser.preview-down",
+      title: "Preview: scroll abajo",
+      bind: "alt+down",
+      run: () => previewScroll?.scrollBy({ x: 0, y: 1 }),
+    },
+    { id: "sh4dow-file-browser.edit", title: "Editar archivo", bind: "e", enabled: canEdit, run: startEdit },
+    { id: "sh4dow-file-browser.open-external", title: "Abrir con la app del sistema", bind: "o", enabled: () => isVideo(selected()) || isExternal(selected()), run: openExternally },
+    { id: "sh4dow-file-browser.files", title: "Mostrar / ocultar archivos", bind: "f", run: toggleFiles },
+    { id: "sh4dow-file-browser.refresh", title: "Refrescar", bind: "r", run: refresh },
+    { id: "sh4dow-file-browser.close", title: "Cerrar panel", bind: "q", run: close },
+  ]
+
+  const editCommands: KeymapCommand[] = [
+    { id: "sh4dow-file-browser.save", title: "Guardar archivo", bind: "ctrl+s", run: saveEdit },
+    { id: "sh4dow-file-browser.cancel", title: "Cancelar edición", bind: "escape", run: cancelEdit },
+  ]
+
+  const instance: Controller = {
+    enabled: () => !!editing() || props.panel.focused,
+    keys: () => (editing() ? editCommands : commands),
+  }
+  setController(instance)
+  onCleanup(() => {
+    if (controller() === instance) setController(undefined)
+  })
+
+  createEffect(() => {
+    const current = index()
+    const scroll = listScroll
+    if (!scroll) return
+    if (current < scroll.scrollTop) scroll.scrollTo(current)
+    else if (current + 1 > scroll.scrollTop + scroll.viewport.height) scroll.scrollTo(current + 1 - scroll.viewport.height)
+  })
+
+  createEffect(() => {
+    preview()
+    previewScroll?.scrollTo(0)
+  })
+
+  return (
+    <box
+      width="100%"
+      height="100%"
+      flexDirection="column"
+      backgroundColor={theme.background.raised.base}
+      onMouseDown={() => props.panel.focus()}
+    >
+      <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2} flexDirection="row" gap={1}>
+        <text fg={theme.text.base} attributes={TextAttributes.BOLD} wrapMode="none">
+          Sesión
+        </text>
+        <text fg={theme.text.muted} wrapMode="none" truncate flexGrow={1}>
+          {session()?.title ?? props.panel.sessionID}
+        </text>
+        <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
+          {filesOpen() ? "(f) Cerrar Proyecto" : "(f) Abrir Proyecto"} (q) Cerrar Panel
+        </text>
+      </box>
+
+      <box height={1} flexShrink={0} />
+
+      <box
+        height={1}
+        flexShrink={0}
+        paddingLeft={2}
+        paddingRight={2}
+        flexDirection="row"
+        gap={1}
+        onMouseUp={toggleFiles}
+      >
+        <text fg={theme.text.action.primary.selected} wrapMode="none">
+          {filesOpen() ? FOLDER_OPEN_ICON : FOLDER_ICON} {path.basename(root()) || root()}
+        </text>
+        <text fg={theme.text.muted} wrapMode="none" flexGrow={1} />
+        <text fg={theme.text.muted} wrapMode="none">
+          {editing() ? "(Ctrl + S) Guardar Archivo" : canEdit() ? "(e) Editar Archivo" : isVideo(selected()) ? "(o) Abrir Video" : isExternal(selected()) ? "(o) Abrir Archivo" : ""}
+        </text>
+      </box>
+
+      <box flexGrow={1} minHeight={0} flexDirection="row">
+        <Show when={filesOpen()}>
+          <scrollbox
+            ref={(element: ScrollBoxRenderable) => (listScroll = element)}
+            width={selected()?.dir === false ? "20%" : "100%"}
+            flexGrow={0}
+            flexShrink={0}
+            minWidth={0}
+            minHeight={0}
+            scrollX
+            scrollY
+            wrapperOptions={{ backgroundColor: "black" }}
+            viewportOptions={{ backgroundColor: "black" }}
+            contentOptions={{ backgroundColor: "black" }}
+            horizontalScrollbarOptions={{
+              showArrows: false,
+              height: 1,
+              trackOptions: {
+                backgroundColor: "black",
+                foregroundColor: theme.text.action.primary.selected,
+              },
+            }}
+            verticalScrollbarOptions={{
+              showArrows: false,
+              width: 1,
+              trackOptions: {
+                backgroundColor: "black",
+                foregroundColor: theme.text.action.primary.selected,
+              },
+            }}
+          >
+            <For each={rows()}>
+              {(row, position) => (
+                <box
+                  height={1}
+                  flexShrink={0}
+                  flexDirection="row"
+                  paddingLeft={4 + row.depth * 2}
+                  width={listWidth()}
+                  minWidth="100%"
+                  backgroundColor={position() === index() ? theme.text.action.primary.selected : undefined}
+                  onMouseUp={() => {
+                    if (editing()) return
+                    setIndex(position())
+                    props.panel.focus()
+                    if (row.dir) activate()
+                  }}
+                >
+                  {(() => {
+                    const active = position() === index()
+                    const icon = iconFor(row, expanded().includes(row.path), theme)
+                    return (
+                      <>
+                        <text
+                          fg={active ? "black" : icon.color}
+                          wrapMode="none"
+                          flexShrink={0}
+                        >
+                          {icon.glyph}{" "}
+                        </text>
+                        <text
+                          fg={
+                            active
+                              ? "black"
+                              : row.dir
+                                ? theme.text.action.secondary.base
+                                : theme.text.base
+                          }
+                          attributes={active ? TextAttributes.BOLD : undefined}
+                          wrapMode="none"
+                        >
+                          {row.name}
+                        </text>
+                      </>
+                    )
+                  })()}
+                </box>
+              )}
+            </For>
+          </scrollbox>
+
+          <Show when={selected()?.dir === false}>
+            <box
+              flexGrow={1}
+              flexBasis={0}
+              minWidth={0}
+              minHeight={0}
+              flexDirection="column"
+              paddingLeft={1}
+              paddingRight={1}
+              paddingTop={1}
+              backgroundColor="black"
+            >
+              <Show when={!editing()}>
+              <box height={1} flexShrink={0} paddingLeft={1} paddingRight={1} flexDirection="row" gap={1}>
+                <text fg={theme.text.muted} wrapMode="none" truncate flexGrow={1}>
+                  {selected()?.path ?? ""}
+                </text>
+                <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
+                  {preview().note}
+                </text>
+              </box>
+
+              <Show when={isImage(selected())}>
+                <image source={selected()!.path} fit="fit" flexGrow={1} minHeight={0} />
+              </Show>
+              <Show when={isVideo(selected()) || isExternal(selected())}>
+                <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
+                  <ascii-font text="X" font="block" color={theme.text.muted} />
+                  <text fg={theme.text.muted}>
+                    {isVideo(selected()) ? "No se puede visualizar aquí con audio." : "No se puede visualizar aquí."}
+                  </text>
+                  <text fg={theme.text.action.primary.selected} onMouseUp={openExternally}>
+                    Abrir con la app del sistema
+                  </text>
+                </box>
+              </Show>
+              <Show when={!isImage(selected()) && !isVideo(selected()) && !isExternal(selected()) && preview().binary}>
+                <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
+                  <ascii-font text="X" font="block" color={theme.text.muted} />
+                  <text fg={theme.text.muted}>No se puede visualizar: archivo binario</text>
+                </box>
+              </Show>
+              <Show when={!isImage(selected()) && !preview().binary}>
+              <box height={1} flexShrink={0} />
+
+              <scrollbox
+                ref={(element: ScrollBoxRenderable) => (previewScroll = element)}
+                flexGrow={1}
+                minHeight={0}
+                scrollX
+                scrollY
+                wrapperOptions={{ backgroundColor: "black" }}
+                viewportOptions={{ backgroundColor: "black" }}
+                contentOptions={{ backgroundColor: "black", flexDirection: "row" }}
+                horizontalScrollbarOptions={{
+                  showArrows: false,
+                  height: 1,
+                  trackOptions: {
+                    backgroundColor: "black",
+                    foregroundColor: theme.text.action.primary.selected,
+                  },
+                }}
+                verticalScrollbarOptions={{
+                  showArrows: false,
+                  width: 1,
+                  trackOptions: {
+                    backgroundColor: "black",
+                    foregroundColor: theme.text.action.primary.selected,
+                  },
+                }}
+              >
+                <code
+                  content={preview().text}
+                  filetype={filetypeFor(selected()?.name ?? "")}
+                  syntaxStyle={syntax}
+                  width={previewWidth()}
+                  wrapMode="none"
+                />
+              </scrollbox>
+              </Show>
+              </Show>
+              <Show when={editing()} keyed>
+                {(file) => (
+                  <textarea
+                    ref={(element: TextareaRenderable) => {
+                      editor = element
+                      element.focus()
+                    }}
+                    initialValue={file.text}
+                    flexGrow={1}
+                    minHeight={0}
+                    backgroundColor="black"
+                    focusedBackgroundColor="black"
+                    textColor={theme.text.base}
+                    focusedTextColor={theme.text.base}
+                  />
+                )}
+              </Show>
+            </box>
+          </Show>
+        </Show>
+      </box>
+
+      <box
+        flexShrink={0}
+        flexDirection="row"
+        flexWrap="wrap"
+        gap={1}
+        rowGap={0}
+        paddingLeft={2}
+        paddingRight={2}
+        paddingTop={1}
+        paddingBottom={1}
+      >
+        <For each={mcpList()}>
+          {(server) => (
+            <box flexDirection="row" gap={1}>
+              <text
+                fg={
+                  server.status.status === "connected"
+                    ? theme.text.feedback.success.base
+                    : theme.text.feedback.error.base
+                }
+                wrapMode="none"
+              >
+                ●
+              </text>
+              <text fg={theme.text.muted} wrapMode="none">
+                {server.name}
+              </text>
+            </box>
+          )}
+        </For>
+      </box>
+    </box>
+  )
+}
+
+export default Plugin.define({
+  id: "sh4dow-file-browser",
+  setup(context) {
+    context.keymap.layer(() => {
+      const current = controller()
+      return {
+        priority: 120,
+        enabled: () => !!current && current.enabled(),
+        commands: current?.keys() ?? [],
+      }
+    })
+
+    context.keymap.layer(() => ({
+      mode: "global",
+      commands: [
+        {
+          id: "sh4dow-file-browser.open",
+          title: "Sh4dow File Browser: abrir",
+          group: "Sesión",
+          palette: true,
+          suggested: () => !context.ui.panel.current(),
+          bind: "<leader>s",
+          run() {
+            context.ui.panel.open(ROUTE)
+          },
+        },
+      ],
+    }))
+
+    const tryOpen = (sessionID: string, attempt = 0) => {
+      const route = context.ui.router.current()
+      if (route.type === "session" && route.sessionID === sessionID && context.ui.panel.open(ROUTE)) return
+      if (attempt < 20) setTimeout(() => tryOpen(sessionID, attempt + 1), 50)
+    }
+
+    const initialRoute = context.ui.router.current()
+    if (initialRoute.type === "session") tryOpen(initialRoute.sessionID)
+
+    const offViewed = context.data.on("session.viewed", (event) => {
+      tryOpen(event.data.sessionID)
+    })
+
+    const offSlot = context.ui.slot({
+      append: "session.panel",
+      render: (panel) => (
+        <Show when={panel.name === ROUTE}>
+          <SessionSidebar context={context} panel={panel} />
+        </Show>
+      ),
+    })
+
+    return () => {
+      offViewed()
+      offSlot()
+    }
+  },
+})
