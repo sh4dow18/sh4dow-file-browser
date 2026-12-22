@@ -3,12 +3,23 @@ import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
 import { SyntaxStyle, TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
-import { readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs"
 import { spawn } from "node:child_process"
+import { homedir } from "node:os"
 import path from "node:path"
 import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText } from "./lib"
 
 const ROUTE = "sh4dow-file-browser"
+
+const OPEN_RETRY_MS = 100
+const OPEN_MAX_ATTEMPTS = 60
+
+const LOG_FILE = path.join(
+  process.env.XDG_DATA_HOME ?? path.join(homedir(), ".local", "share"),
+  "opencode",
+  "log",
+  "opencode.log",
+)
 
 const IGNORED = new Set([
   "node_modules",
@@ -193,12 +204,47 @@ function createSyntaxStyle(theme: Plugin.Context["theme"], owner: any) {
 type Entry = { name: string; dir: boolean }
 type Row = { path: string; name: string; depth: number; dir: boolean; guides: boolean[] }
 
+type Result<T> = { ok: true; value: T } | { ok: false }
+
+const ERROR_MESSAGES: Record<string, string> = {
+  default: "Ocurrió un error inesperado.",
+  "File.save": "No se pudo guardar el archivo.",
+  "File.read": "No se pudo leer el archivo.",
+  "Preview.load": "No se pudo leer el archivo.",
+  "Tree.walk": "No se pudo leer la carpeta.",
+  "External.open": "No se pudo abrir el archivo con la app del sistema.",
+  "Session.open": "No se pudo abrir el panel.",
+  "Layout.toggle": "No se pudo actualizar el panel.",
+}
+
+const logError = (level: "error" | "warn" | "info", actionName: string, error: unknown) => {
+  const detail = (error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+    .replace(/[\r\n"]+/g, " ")
+    .slice(0, 300)
+  const line = `timestamp=${new Date().toISOString()} level=${level.toUpperCase()} message="sh4dow-file-browser ${actionName}" error="${detail}"\n`
+  try {
+    appendFileSync(LOG_FILE, line)
+  } catch {
+    // Logging must never break the TUI.
+  }
+}
+
+const handleAsync = <T,>(fn: () => T, actionName: string): Result<T> => {
+  try {
+    return { ok: true, value: fn() }
+  } catch (error) {
+    logError("error", actionName, error)
+    return { ok: false }
+  }
+}
+
 interface Controller {
   enabled: () => boolean
   keys: () => KeymapCommand[]
 }
 
 const [controller, setController] = createSignal<Controller>()
+let dismissedSession: string | undefined
 
 function TypeIcon(props: { path: string; color: string }) {
   return (
@@ -215,8 +261,14 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   onCleanup(() => {
     try {
       syntax.destroy()
-    } catch {}
+    } catch (error) {
+      logError("warn", "Syntax.cleanup", error)
+    }
   })
+
+  const [status, setStatus] = createSignal<string>()
+  const reportError = (actionName: string) => setStatus(ERROR_MESSAGES[actionName] ?? ERROR_MESSAGES.default)
+  const clearStatus = () => setStatus(undefined)
 
   const session = () => context.data.session.get(props.panel.sessionID)
   const location = () => session()?.location ?? context.data.location.default()
@@ -240,16 +292,19 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const loadDir = (dir: string) => {
     if (dirs()[dir]) return
-    let entries: Entry[] = []
-    try {
-      entries = readdirSync(dir, { withFileTypes: true })
-        .filter((entry) => !IGNORED.has(entry.name))
-        .map((entry) => ({ name: entry.name, dir: entry.isDirectory() }))
-        .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
-    } catch {
-      entries = []
+    const result = handleAsync(
+      () =>
+        readdirSync(dir, { withFileTypes: true })
+          .filter((entry) => !IGNORED.has(entry.name))
+          .map((entry) => ({ name: entry.name, dir: entry.isDirectory() }))
+          .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)),
+      "Tree.walk",
+    )
+    if (!result.ok) {
+      reportError("Tree.walk")
+      return
     }
-    setDirs((prev) => ({ ...prev, [dir]: entries }))
+    setDirs((prev) => ({ ...prev, [dir]: result.value }))
   }
 
   createEffect(
@@ -295,17 +350,15 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     if (isImage(row)) return { text: "", note: "imagen", binary: true }
     if (isVideo(row)) return { text: "", note: "video", binary: true }
     if (isExternal(row)) return { text: "", note: extOf(row.name), binary: true }
-    try {
-      const text = readFileSync(row.path, "utf8")
-      if (isBinaryText(text)) return { text: "", note: "binario", binary: true }
-      const clipped = clipLines(text, PREVIEW_LINES, PREVIEW_COLS)
-      return {
-        text: clipped.text,
-        note: clipped.total > PREVIEW_LINES ? `primeras ${PREVIEW_LINES} de ${clipped.total} líneas` : `${clipped.total} líneas`,
-        binary: false,
-      }
-    } catch (error) {
-      return { text: "", note: `no se pudo leer: ${error instanceof Error ? error.message : String(error)}`, binary: false }
+    const result = handleAsync(() => readFileSync(row.path, "utf8"), "Preview.load")
+    if (!result.ok) return { text: "", note: ERROR_MESSAGES["Preview.load"], binary: false }
+    const text = result.value
+    if (isBinaryText(text)) return { text: "", note: "binario", binary: true }
+    const clipped = clipLines(text, PREVIEW_LINES, PREVIEW_COLS)
+    return {
+      text: clipped.text,
+      note: clipped.total > PREVIEW_LINES ? `primeras ${PREVIEW_LINES} de ${clipped.total} líneas` : `${clipped.total} líneas`,
+      binary: false,
     }
   })
 
@@ -358,14 +411,16 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const toggleFiles = () => {
     const opening = !filesOpen()
-    void updateLayout((draft) => {
-      draft.open = opening
-    })
+    if (!handleAsync(() => updateLayout((draft) => { draft.open = opening }), "Layout.toggle").ok) {
+      reportError("Layout.toggle")
+      return
+    }
     props.panel.focus()
     if (opening) loadDir(root())
   }
 
   const refresh = () => {
+    clearStatus()
     setDirs({})
     setVersion((value) => value + 1)
     loadDir(root())
@@ -374,21 +429,24 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const startEdit = () => {
     const row = selected()
     if (!row || row.dir || isImage(row)) return
-    try {
-      const text = readFileSync(row.path, "utf8")
-      if (isBinaryText(text)) return
-      setEditing({ path: row.path, text })
-    } catch {}
+    const result = handleAsync(() => readFileSync(row.path, "utf8"), "File.read")
+    if (!result.ok) {
+      reportError("File.read")
+      return
+    }
+    if (isBinaryText(result.value)) return
+    setEditing({ path: row.path, text: result.value })
   }
 
   const saveEdit = () => {
     const file = editing()
     if (!file) return
-    try {
-      writeFileSync(file.path, editor?.plainText ?? file.text)
-    } catch {
+    const result = handleAsync(() => writeFileSync(file.path, editor?.plainText ?? file.text), "File.save")
+    if (!result.ok) {
+      reportError("File.save")
       return
     }
+    clearStatus()
     setEditing(null)
     setVersion((value) => value + 1)
     props.panel.focus()
@@ -402,15 +460,27 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const openExternally = () => {
     const row = selected()
     if (!row || row.dir) return
-    try {
+    const result = handleAsync(() => {
       const options = { detached: true, stdio: "ignore" as const }
-      if (process.platform === "win32") spawn("explorer", [row.path], options).unref()
-      else if (process.platform === "darwin") spawn("open", [row.path], options).unref()
-      else spawn("xdg-open", [row.path], options).unref()
-    } catch {}
+      const child =
+        process.platform === "win32"
+          ? spawn("explorer", [row.path], options)
+          : process.platform === "darwin"
+            ? spawn("open", [row.path], options)
+            : spawn("xdg-open", [row.path], options)
+      child.on("error", (error) => {
+        logError("error", "External.open", error)
+        reportError("External.open")
+      })
+      child.unref()
+    }, "External.open")
+    if (!result.ok) reportError("External.open")
   }
 
-  const close = () => props.panel.close()
+  const close = () => {
+    dismissedSession = props.panel.sessionID
+    props.panel.close()
+  }
 
   const commands: KeymapCommand[] = [
     { id: "sh4dow-file-browser.down", title: "Siguiente archivo", bind: "down,j", run: () => move(1) },
@@ -528,6 +598,14 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
           {editing() ? "(Ctrl + S) Guardar Archivo" : canEdit() ? "(e) Editar Archivo" : isVideo(selected()) ? "(o) Abrir Video" : isExternal(selected()) ? "(o) Abrir Archivo" : ""}
         </text>
       </box>
+
+      <Show when={status()}>
+        <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2}>
+          <text fg={theme.text.feedback.error.base} wrapMode="none" truncate>
+            {status()}
+          </text>
+        </box>
+      </Show>
 
       <box flexGrow={1} minHeight={0} flexDirection="row">
         <Show when={filesOpen()}>
@@ -778,26 +856,42 @@ export default Plugin.define({
           suggested: () => !context.ui.panel.current(),
           bind: "<leader>s",
           run() {
-            context.ui.panel.open(ROUTE)
+            dismissedSession = undefined
+            handleAsync(() => context.ui.panel.open(ROUTE), "Session.open")
           },
         },
       ],
     }))
 
-    const tryOpen = (sessionID: string, attempt = 0) => {
-      const route = context.ui.router.current()
-      if (route.type === "session" && route.sessionID === sessionID && context.ui.panel.open(ROUTE)) return
-      if (attempt < 60) setTimeout(() => tryOpen(sessionID, attempt + 1), 100)
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+    const clearRetry = () => {
+      if (retryTimer) clearTimeout(retryTimer)
+      retryTimer = undefined
+    }
+
+    const requestOpen = (sessionID: string) => {
+      if (sessionID === dismissedSession) return
+      clearRetry()
+      const attempt = (count: number) => {
+        const route = context.ui.router.current()
+        if (route.type === "session" && route.sessionID === sessionID) {
+          const result = handleAsync(() => context.ui.panel.open(ROUTE), "Session.open")
+          if (result.ok && result.value) return
+        }
+        if (count < OPEN_MAX_ATTEMPTS) retryTimer = setTimeout(() => attempt(count + 1), OPEN_RETRY_MS)
+      }
+      attempt(0)
     }
 
     const initialRoute = context.ui.router.current()
-    if (initialRoute.type === "session") tryOpen(initialRoute.sessionID)
+    if (initialRoute.type === "session") requestOpen(initialRoute.sessionID)
 
     const offViewed = context.data.on("session.viewed", (event) => {
-      tryOpen(event.data.sessionID)
+      requestOpen(event.data.sessionID)
     })
     const offCreated = context.data.on("session.created", (event) => {
-      tryOpen(event.data.sessionID)
+      requestOpen(event.data.sessionID)
     })
 
     const offSlot = context.ui.slot({
@@ -810,6 +904,7 @@ export default Plugin.define({
     })
 
     return () => {
+      clearRetry()
       offViewed()
       offCreated()
       offSlot()
