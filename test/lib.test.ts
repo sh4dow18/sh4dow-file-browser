@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText } from "../lib"
+import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText, readHead } from "../lib"
 
 describe("extOf", () => {
   it("returns the lowercase extension", () => expect(extOf("Panel.TSX")).toBe("tsx"))
@@ -28,4 +31,27 @@ describe("clipLines", () => {
 describe("isBinaryText", () => {
   it("detects a null byte", () => expect(isBinaryText("a\0b")).toBe(true))
   it("accepts plain text", () => expect(isBinaryText("hola")).toBe(false))
+})
+
+describe("readHead", () => {
+  const withFile = (content: string, fn: (file: string) => void) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "sfb-"))
+    const file = path.join(dir, "data.txt")
+    writeFileSync(file, content)
+    try {
+      fn(file)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it("reads the whole file when under the limit", () => {
+    withFile("hola", (file) => expect(readHead(file, 100)).toEqual({ text: "hola", truncated: false }))
+  })
+  it("reads only the head and flags truncation", () => {
+    withFile("a".repeat(50), (file) => expect(readHead(file, 10)).toEqual({ text: "a".repeat(10), truncated: true }))
+  })
+  it("throws for a missing file", () => {
+    expect(() => readHead(path.join(tmpdir(), "sfb-missing.txt"), 10)).toThrow()
+  })
 })

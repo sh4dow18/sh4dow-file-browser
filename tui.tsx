@@ -3,11 +3,11 @@ import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
 import { SyntaxStyle, TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
-import { readdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync, appendFileSync, statSync } from "node:fs"
 import { spawn } from "node:child_process"
 import { homedir } from "node:os"
 import path from "node:path"
-import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText } from "./lib"
+import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText, readHead } from "./lib"
 
 const ROUTE = "sh4dow-file-browser"
 
@@ -39,6 +39,8 @@ const IGNORED = new Set([
 
 const PREVIEW_LINES = 500
 const PREVIEW_COLS = 400
+const PREVIEW_BYTES = 256 * 1024
+const EDIT_LIMIT_BYTES = 2 * 1024 * 1024
 
 const PHOTO_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp"])
 const VIDEO_EXTS = new Set(["mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "ts", "ogv", "3gp"])
@@ -210,6 +212,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   default: "Ocurrió un error inesperado.",
   "File.save": "No se pudo guardar el archivo.",
   "File.read": "No se pudo leer el archivo.",
+  "File.tooLarge": "El archivo es demasiado grande para editarlo aquí.",
   "Preview.load": "No se pudo leer el archivo.",
   "Tree.walk": "No se pudo leer la carpeta.",
   "External.open": "No se pudo abrir el archivo con la app del sistema.",
@@ -350,14 +353,18 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     if (isImage(row)) return { text: "", note: "imagen", binary: true }
     if (isVideo(row)) return { text: "", note: "video", binary: true }
     if (isExternal(row)) return { text: "", note: extOf(row.name), binary: true }
-    const result = handleAsync(() => readFileSync(row.path, "utf8"), "Preview.load")
+    const result = handleAsync(() => readHead(row.path, PREVIEW_BYTES), "Preview.load")
     if (!result.ok) return { text: "", note: ERROR_MESSAGES["Preview.load"], binary: false }
-    const text = result.value
+    const { text, truncated } = result.value
     if (isBinaryText(text)) return { text: "", note: "binario", binary: true }
     const clipped = clipLines(text, PREVIEW_LINES, PREVIEW_COLS)
     return {
       text: clipped.text,
-      note: clipped.total > PREVIEW_LINES ? `primeras ${PREVIEW_LINES} de ${clipped.total} líneas` : `${clipped.total} líneas`,
+      note: truncated
+        ? "vista parcial"
+        : clipped.total > PREVIEW_LINES
+          ? `primeras ${PREVIEW_LINES} de ${clipped.total} líneas`
+          : `${clipped.total} líneas`,
       binary: false,
     }
   })
@@ -429,6 +436,15 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const startEdit = () => {
     const row = selected()
     if (!row || row.dir || isImage(row)) return
+    const size = handleAsync(() => statSync(row.path).size, "File.read")
+    if (!size.ok) {
+      reportError("File.read")
+      return
+    }
+    if (size.value > EDIT_LIMIT_BYTES) {
+      reportError("File.tooLarge")
+      return
+    }
     const result = handleAsync(() => readFileSync(row.path, "utf8"), "File.read")
     if (!result.ok) {
       reportError("File.read")

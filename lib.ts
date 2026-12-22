@@ -1,3 +1,4 @@
+import { closeSync, fstatSync, openSync, readSync } from "node:fs"
 import path from "node:path"
 
 const FILETYPES: Record<string, string> = {
@@ -54,3 +55,16 @@ export const clipLines = (text: string, maxLines: number, maxCols: number) => {
 }
 
 export const isBinaryText = (text: string) => text.includes("\0")
+
+export const readHead = (filePath: string, limitBytes: number) => {
+  const fd = openSync(filePath, "r")
+  try {
+    const size = fstatSync(fd).size
+    const length = Math.min(size, limitBytes)
+    const buffer = Buffer.alloc(length)
+    const bytes = readSync(fd, buffer, 0, length, 0)
+    return { text: buffer.subarray(0, bytes).toString("utf8"), truncated: size > limitBytes }
+  } finally {
+    closeSync(fd)
+  }
+}
