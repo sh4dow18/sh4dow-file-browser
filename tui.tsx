@@ -211,7 +211,7 @@ function createSyntaxStyle(theme: Plugin.Context["theme"], owner: any) {
 }
 
 type Entry = { name: string; dir: boolean }
-type Row = { path: string; name: string; depth: number; dir: boolean }
+type Row = { path: string; name: string; depth: number; dir: boolean; guides: boolean[] }
 
 interface Controller {
   enabled: () => boolean
@@ -268,14 +268,16 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const rows = createMemo(() => {
     const out: Row[] = []
-    const walk = (dir: string, depth: number) => {
-      for (const entry of dirs()[dir] ?? []) {
+    const walk = (dir: string, depth: number, parentGuides: boolean[]) => {
+      const entries = dirs()[dir] ?? []
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i]
         const target = path.join(dir, entry.name)
-        out.push({ path: target, name: entry.name, depth, dir: entry.dir })
-        if (entry.dir && expanded().includes(target)) walk(target, depth + 1)
+        out.push({ path: target, name: entry.name, depth, dir: entry.dir, guides: parentGuides })
+        if (entry.dir && expanded().includes(target)) walk(target, depth + 1, [...parentGuides, i < entries.length - 1])
       }
     }
-    walk(root(), 0)
+    walk(root(), 0, [])
     return out
   })
 
@@ -562,7 +564,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                   height={1}
                   flexShrink={0}
                   flexDirection="row"
-                  paddingLeft={4 + row.depth * 2}
+                  paddingLeft={3}
                   width={listWidth()}
                   minWidth="100%"
                   backgroundColor={position() === index() ? theme.text.action.primary.selected : undefined}
@@ -578,6 +580,13 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                     const icon = iconFor(row, expanded().includes(row.path), theme)
                     return (
                       <>
+                        <For each={row.guides}>
+                          {(continues) => (
+                            <text fg={active ? "black" : theme.text.muted} wrapMode="none" flexShrink={0}>
+                              {continues ? "│ " : "  "}
+                            </text>
+                          )}
+                        </For>
                         <text
                           fg={active ? "black" : icon.color}
                           wrapMode="none"
@@ -613,8 +622,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
               minWidth={0}
               minHeight={0}
               flexDirection="column"
-              paddingLeft={1}
-              paddingRight={1}
+              paddingLeft={3}
+              paddingRight={3}
               paddingTop={1}
               backgroundColor="black"
             >
