@@ -2,10 +2,11 @@
 import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
 import { SyntaxStyle, TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
+import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { spawn } from "node:child_process"
 import path from "node:path"
+import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText } from "./lib"
 
 const ROUTE = "sh4dow-file-browser"
 
@@ -32,55 +33,11 @@ const PHOTO_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp"])
 const VIDEO_EXTS = new Set(["mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "ts", "ogv", "3gp"])
 const EXTERNAL_EXTS = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "epub"])
 
-const FILETYPES: Record<string, string> = {
-  ts: "typescript",
-  tsx: "tsx",
-  js: "javascript",
-  jsx: "jsx",
-  mjs: "javascript",
-  cjs: "javascript",
-  json: "json",
-  jsonc: "json",
-  md: "markdown",
-  mdx: "markdown",
-  py: "python",
-  rs: "rust",
-  go: "go",
-  html: "html",
-  htm: "html",
-  css: "css",
-  scss: "scss",
-  yaml: "yaml",
-  yml: "yaml",
-  toml: "toml",
-  ini: "ini",
-  sh: "bash",
-  bash: "bash",
-  zsh: "bash",
-  ps1: "powershell",
-  sql: "sql",
-  c: "c",
-  h: "c",
-  cpp: "cpp",
-  cc: "cpp",
-  hpp: "cpp",
-  java: "java",
-  kt: "kotlin",
-  lua: "lua",
-  php: "php",
-  rb: "ruby",
-  swift: "swift",
-  xml: "xml",
-}
-
 const CODE_EXTS = new Set(["ts", "tsx", "js", "jsx", "mjs", "cjs"])
 const DATA_EXTS = new Set(["json", "jsonc", "yaml", "yml", "toml", "ini"])
 const SHELL_EXTS = new Set(["sh", "bash", "zsh", "ps1"])
 const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "ico", "bmp"])
 const DOC_EXTS = new Set(["md", "mdx", "markdown"])
-
-const extOf = (name: string) => path.extname(name).slice(1).toLowerCase()
-const filetypeFor = (name: string) => FILETYPES[extOf(name)] ?? "text"
 
 const FOLDER_ICON = "\ue5ff"
 const FOLDER_OPEN_ICON = "\ue5fe"
@@ -295,7 +252,14 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     setDirs((prev) => ({ ...prev, [dir]: entries }))
   }
 
-  onMount(() => loadDir(root()))
+  createEffect(
+    on(root, (dir) => {
+      setDirs({})
+      setExpanded([])
+      setIndex(0)
+      loadDir(dir)
+    }),
+  )
 
   const rows = createMemo(() => {
     const out: Row[] = []
@@ -312,7 +276,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     return out
   })
 
-  const selected = () => rows()[Math.max(0, Math.min(index(), rows().length - 1))]
+  createEffect(() => {
+    const total = rows().length
+    if (total) setIndex((current) => clampIndex(current, total))
+  })
+
+  const selected = () => rows()[clampIndex(index(), rows().length)]
 
   const isImage = (row: Row | undefined) => !!row && !row.dir && PHOTO_EXTS.has(extOf(row.name))
   const isVideo = (row: Row | undefined) => !!row && !row.dir && VIDEO_EXTS.has(extOf(row.name))
@@ -328,12 +297,11 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     if (isExternal(row)) return { text: "", note: extOf(row.name), binary: true }
     try {
       const text = readFileSync(row.path, "utf8")
-      if (text.includes("\0")) return { text: "", note: "binario", binary: true }
-      const all = text.split(/\r?\n/)
-      const lines = all.slice(0, PREVIEW_LINES).map((line) => (line.length > PREVIEW_COLS ? `${line.slice(0, PREVIEW_COLS)}…` : line))
+      if (isBinaryText(text)) return { text: "", note: "binario", binary: true }
+      const clipped = clipLines(text, PREVIEW_LINES, PREVIEW_COLS)
       return {
-        text: lines.join("\n"),
-        note: all.length > PREVIEW_LINES ? `primeras ${PREVIEW_LINES} de ${all.length} líneas` : `${all.length} líneas`,
+        text: clipped.text,
+        note: clipped.total > PREVIEW_LINES ? `primeras ${PREVIEW_LINES} de ${clipped.total} líneas` : `${clipped.total} líneas`,
         binary: false,
       }
     } catch (error) {
@@ -389,11 +357,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   }
 
   const toggleFiles = () => {
+    const opening = !filesOpen()
     void updateLayout((draft) => {
-      draft.open = !draft.open
+      draft.open = opening
     })
     props.panel.focus()
-    if (!filesOpen()) loadDir(root())
+    if (opening) loadDir(root())
   }
 
   const refresh = () => {
@@ -407,7 +376,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     if (!row || row.dir || isImage(row)) return
     try {
       const text = readFileSync(row.path, "utf8")
-      if (text.includes("\0")) return
+      if (isBinaryText(text)) return
       setEditing({ path: row.path, text })
     } catch {}
   }
@@ -435,7 +404,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     if (!row || row.dir) return
     try {
       const options = { detached: true, stdio: "ignore" as const }
-      if (process.platform === "win32") spawn("cmd", ["/c", "start", "", row.path], options).unref()
+      if (process.platform === "win32") spawn("explorer", [row.path], options).unref()
       else if (process.platform === "darwin") spawn("open", [row.path], options).unref()
       else spawn("xdg-open", [row.path], options).unref()
     } catch {}
@@ -547,7 +516,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
         paddingRight={2}
         flexDirection="row"
         gap={1}
-        onMouseUp={toggleFiles}
+        onMouseUp={() => {
+          if (!editing()) toggleFiles()
+        }}
       >
         <text fg={theme.text.action.primary.selected} wrapMode="none">
           {filesOpen() ? FOLDER_OPEN_ICON : FOLDER_ICON} {path.basename(root()) || root()}
@@ -611,13 +582,13 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                     const icon = iconFor(row, expanded().includes(row.path), theme)
                     return (
                       <>
-                        <For each={row.guides}>
+                        <Index each={row.guides}>
                           {(continues) => (
                             <text fg={active ? "black" : theme.text.muted} wrapMode="none" flexShrink={0}>
-                              {continues ? "│ " : "  "}
+                              {continues() ? "│ " : "  "}
                             </text>
                           )}
-                        </For>
+                        </Index>
                         <text
                           fg={active ? "black" : icon.color}
                           wrapMode="none"
