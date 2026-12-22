@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
-import { SyntaxStyle, TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
+import { SyntaxStyle, TextAttributes, type NativeResourceOwner, type ScrollBoxRenderable, type TextareaRenderable, type ThemeTokenStyle } from "@opentui/core"
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
 import { readdirSync, readFileSync, writeFileSync, appendFileSync, statSync } from "node:fs"
 import { spawn } from "node:child_process"
@@ -41,113 +41,154 @@ const PREVIEW_LINES = 500
 const PREVIEW_COLS = 400
 const PREVIEW_BYTES = 256 * 1024
 const EDIT_LIMIT_BYTES = 2 * 1024 * 1024
+const SCROLL_STEP = 4
 
-const PHOTO_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp"])
-const VIDEO_EXTS = new Set(["mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "flv", "mpg", "mpeg", "ts", "ogv", "3gp"])
-const EXTERNAL_EXTS = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "epub"])
-
-const CODE_EXTS = new Set(["ts", "tsx", "js", "jsx", "mjs", "cjs"])
-const DATA_EXTS = new Set(["json", "jsonc", "yaml", "yml", "toml", "ini"])
-const SHELL_EXTS = new Set(["sh", "bash", "zsh", "ps1"])
-const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "ico", "bmp"])
-const DOC_EXTS = new Set(["md", "mdx", "markdown"])
+// Fondo de contraste de las áreas del panel: el tema puede ser transparente.
+const PANE_BG = "black"
 
 const FOLDER_ICON = "\ue5ff"
 const FOLDER_OPEN_ICON = "\ue5fe"
 const FILE_ICON = "\uf15b"
 
-const ICONS: Record<string, string> = {
-  ts: "\ue628",
-  tsx: "\ue7ba",
-  js: "\ue60c",
-  jsx: "\ue625",
-  mjs: "\ue60c",
-  cjs: "\ue60c",
-  json: "\ue60b",
-  jsonc: "\ue60b",
-  md: "\uf48a",
-  mdx: "\uf48a",
-  yaml: "\ue8eb",
-  yml: "\ue8eb",
-  toml: "\ue6b2",
-  ini: "\ue615",
-  sh: "\ue795",
-  bash: "\ue760",
-  zsh: "\ue795",
-  ps1: "\u{f0a0a}",
-  py: "\ue606",
-  rs: "\ue68b",
-  go: "\ue627",
-  html: "\ue736",
-  htm: "\ue60e",
-  css: "\ue6b8",
-  scss: "\ue603",
-  sql: "\ue706",
-  c: "\ue61e",
-  h: "\uf0fd",
-  cpp: "\ue61d",
-  cc: "\ue61d",
-  hpp: "\uf0fd",
-  java: "\ue738",
-  kt: "\ue634",
-  lua: "\ue620",
-  php: "\ue608",
-  rb: "\ue791",
-  swift: "\ue755",
-  xml: "\u{f05c0}",
-  png: "\ue60d",
-  jpg: "\ue60d",
-  jpeg: "\ue60d",
-  gif: "\ue60d",
-  svg: "\u{f0721}",
-  webp: "\ue60d",
-  ico: "\ue60d",
-  bmp: "\ue60d",
-  lock: "\ue672",
-  txt: "\u{f0219}",
-  pdf: "\ueaeb",
-  mp4: "\uf03d",
-  mkv: "\uf03d",
-  mov: "\uf03d",
-  avi: "\uf03d",
-  webm: "\uf03d",
-  m4v: "\uf03d",
-  wmv: "\uf03d",
-  flv: "\uf03d",
-  mpg: "\uf03d",
-  mpeg: "\uf03d",
-  ogv: "\uf03d",
-  "3gp": "\uf03d",
-  doc: "\uf1c2",
-  docx: "\uf1c2",
-  odt: "\uf1c2",
-  rtf: "\uf1c2",
-  xls: "\uf1c3",
-  xlsx: "\uf1c3",
-  ods: "\uf1c3",
-  ppt: "\uf1c4",
-  pptx: "\uf1c4",
-  odp: "\uf1c4",
-  epub: "\uf02d",
-  zip: "\uf410",
-  log: "\u{f0331}",
-  makefile: "\ue779",
+type Entry = { name: string; dir: boolean }
+type Row = { path: string; name: string; depth: number; dir: boolean; guides: boolean[] }
+
+type ExtKind = "code" | "data" | "doc" | "external" | "image" | "photo" | "shell" | "video"
+type ExtSpec = { icon?: string; kind?: ExtKind }
+
+const EXTS: Record<string, ExtSpec> = {
+  ts: { icon: "\ue628", kind: "code" },
+  tsx: { icon: "\ue7ba", kind: "code" },
+  js: { icon: "\ue60c", kind: "code" },
+  jsx: { icon: "\ue625", kind: "code" },
+  mjs: { icon: "\ue60c", kind: "code" },
+  cjs: { icon: "\ue60c", kind: "code" },
+  json: { icon: "\ue60b", kind: "data" },
+  jsonc: { icon: "\ue60b", kind: "data" },
+  md: { icon: "\uf48a", kind: "doc" },
+  mdx: { icon: "\uf48a", kind: "doc" },
+  markdown: { kind: "doc" },
+  yaml: { icon: "\ue8eb", kind: "data" },
+  yml: { icon: "\ue8eb", kind: "data" },
+  toml: { icon: "\ue6b2", kind: "data" },
+  ini: { icon: "\ue615", kind: "data" },
+  sh: { icon: "\ue795", kind: "shell" },
+  bash: { icon: "\ue760", kind: "shell" },
+  zsh: { icon: "\ue795", kind: "shell" },
+  ps1: { icon: "\u{f0a0a}", kind: "shell" },
+  py: { icon: "\ue606" },
+  rs: { icon: "\ue68b" },
+  go: { icon: "\ue627" },
+  html: { icon: "\ue736" },
+  htm: { icon: "\ue60e" },
+  css: { icon: "\ue6b8" },
+  scss: { icon: "\ue603" },
+  sql: { icon: "\ue706" },
+  c: { icon: "\ue61e" },
+  h: { icon: "\uf0fd" },
+  cpp: { icon: "\ue61d" },
+  cc: { icon: "\ue61d" },
+  hpp: { icon: "\uf0fd" },
+  java: { icon: "\ue738" },
+  kt: { icon: "\ue634" },
+  lua: { icon: "\ue620" },
+  php: { icon: "\ue608" },
+  rb: { icon: "\ue791" },
+  swift: { icon: "\ue755" },
+  xml: { icon: "\u{f05c0}" },
+  png: { icon: "\ue60d", kind: "photo" },
+  jpg: { icon: "\ue60d", kind: "photo" },
+  jpeg: { icon: "\ue60d", kind: "photo" },
+  gif: { icon: "\ue60d", kind: "photo" },
+  webp: { icon: "\ue60d", kind: "photo" },
+  svg: { icon: "\u{f0721}", kind: "image" },
+  ico: { icon: "\ue60d", kind: "image" },
+  bmp: { icon: "\ue60d", kind: "image" },
+  lock: { icon: "\ue672" },
+  txt: { icon: "\u{f0219}" },
+  pdf: { icon: "\ueaeb", kind: "external" },
+  mp4: { icon: "\uf03d", kind: "video" },
+  mkv: { icon: "\uf03d", kind: "video" },
+  mov: { icon: "\uf03d", kind: "video" },
+  avi: { icon: "\uf03d", kind: "video" },
+  webm: { icon: "\uf03d", kind: "video" },
+  m4v: { icon: "\uf03d", kind: "video" },
+  wmv: { icon: "\uf03d", kind: "video" },
+  flv: { icon: "\uf03d", kind: "video" },
+  mpg: { icon: "\uf03d", kind: "video" },
+  mpeg: { icon: "\uf03d", kind: "video" },
+  ogv: { icon: "\uf03d", kind: "video" },
+  "3gp": { icon: "\uf03d", kind: "video" },
+  doc: { icon: "\uf1c2", kind: "external" },
+  docx: { icon: "\uf1c2", kind: "external" },
+  odt: { icon: "\uf1c2", kind: "external" },
+  rtf: { icon: "\uf1c2", kind: "external" },
+  xls: { icon: "\uf1c3", kind: "external" },
+  xlsx: { icon: "\uf1c3", kind: "external" },
+  ods: { icon: "\uf1c3", kind: "external" },
+  ppt: { icon: "\uf1c4", kind: "external" },
+  pptx: { icon: "\uf1c4", kind: "external" },
+  odp: { icon: "\uf1c4", kind: "external" },
+  epub: { icon: "\uf02d", kind: "external" },
+  zip: { icon: "\uf410" },
+  log: { icon: "\u{f0331}" },
+  makefile: { icon: "\ue779" },
 }
+
+const extsOfKind = (...kinds: ExtKind[]) =>
+  new Set(
+    Object.entries(EXTS)
+      .filter(([, spec]) => spec.kind !== undefined && kinds.includes(spec.kind))
+      .map(([ext]) => ext),
+  )
+
+const PHOTO_EXTS = extsOfKind("photo")
+const VIDEO_EXTS = extsOfKind("video")
+const EXTERNAL_EXTS = extsOfKind("external")
 
 function iconFor(row: Row, open: boolean, theme: Plugin.Context["theme"]) {
   if (row.dir) return { glyph: open ? FOLDER_OPEN_ICON : FOLDER_ICON, color: theme.text.action.secondary.base }
-  const ext = extOf(row.name)
-  const glyph = ICONS[ext] ?? FILE_ICON
-  if (DOC_EXTS.has(ext)) return { glyph, color: theme.markdown.link }
-  if (CODE_EXTS.has(ext)) return { glyph, color: theme.syntax.function }
-  if (DATA_EXTS.has(ext)) return { glyph, color: theme.syntax.number }
-  if (SHELL_EXTS.has(ext)) return { glyph, color: theme.syntax.string }
-  if (IMAGE_EXTS.has(ext)) return { glyph, color: theme.syntax.type }
-  return { glyph, color: theme.text.muted }
+  const spec = EXTS[extOf(row.name)]
+  const glyph = spec?.icon ?? FILE_ICON
+  switch (spec?.kind) {
+    case "doc":
+      return { glyph, color: theme.markdown.link }
+    case "code":
+      return { glyph, color: theme.syntax.function }
+    case "data":
+      return { glyph, color: theme.syntax.number }
+    case "shell":
+      return { glyph, color: theme.syntax.string }
+    case "image":
+    case "photo":
+      return { glyph, color: theme.syntax.type }
+    default:
+      return { glyph, color: theme.text.muted }
+  }
 }
 
-function createSyntaxStyle(theme: Plugin.Context["theme"], owner: any) {
-  const rule = (scope: string[], foreground: any, extra: Record<string, any> = {}) => ({
+const scrollProps = (theme: Plugin.Context["theme"], content: Record<string, unknown> = {}) => ({
+  wrapperOptions: { backgroundColor: PANE_BG },
+  viewportOptions: { backgroundColor: PANE_BG },
+  contentOptions: { backgroundColor: PANE_BG, ...content },
+  horizontalScrollbarOptions: {
+    showArrows: false,
+    height: 1,
+    trackOptions: { backgroundColor: PANE_BG, foregroundColor: theme.text.action.primary.selected },
+  },
+  verticalScrollbarOptions: {
+    showArrows: false,
+    width: 1,
+    trackOptions: { backgroundColor: PANE_BG, foregroundColor: theme.text.action.primary.selected },
+  },
+})
+
+function createSyntaxStyle(theme: Plugin.Context["theme"], owner: NativeResourceOwner) {
+  const rule = (
+    scope: string[],
+    foreground: string,
+    extra: Omit<ThemeTokenStyle["style"], "foreground" | "background"> = {},
+  ): ThemeTokenStyle => ({
     scope,
     style: { foreground, ...extra },
   })
@@ -200,11 +241,8 @@ function createSyntaxStyle(theme: Plugin.Context["theme"], owner: any) {
     rule(["markup.list"], markdown.listItem),
     rule(["debug"], theme.text.muted),
   ]
-  return SyntaxStyle.fromTheme(rules as any, owner)
+  return SyntaxStyle.fromTheme(rules, owner)
 }
-
-type Entry = { name: string; dir: boolean }
-type Row = { path: string; name: string; depth: number; dir: boolean; guides: boolean[] }
 
 type Result<T> = { ok: true; value: T } | { ok: false }
 
@@ -252,7 +290,7 @@ let dismissedSession: string | undefined
 function TypeIcon(props: { path: string; color: string }) {
   return (
     <text fg={props.color} wrapMode="none">
-      {ICONS[extOf(props.path)] ?? FILE_ICON}
+      {EXTS[extOf(props.path)]?.icon ?? FILE_ICON}
     </text>
   )
 }
@@ -260,7 +298,7 @@ function TypeIcon(props: { path: string; color: string }) {
 function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const context = props.context
   const theme = context.theme
-  const syntax = createSyntaxStyle(theme, context.renderer.nativeScene as any)
+  const syntax = createSyntaxStyle(theme, context.renderer.nativeScene)
   onCleanup(() => {
     try {
       syntax.destroy()
@@ -344,9 +382,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const isImage = (row: Row | undefined) => !!row && !row.dir && PHOTO_EXTS.has(extOf(row.name))
   const isVideo = (row: Row | undefined) => !!row && !row.dir && VIDEO_EXTS.has(extOf(row.name))
   const isExternal = (row: Row | undefined) => !!row && !row.dir && EXTERNAL_EXTS.has(extOf(row.name))
+  const selectedImage = createMemo(() => isImage(selected()))
+  const selectedVideo = createMemo(() => isVideo(selected()))
+  const selectedExternal = createMemo(() => isExternal(selected()))
 
   const preview = createMemo(() => {
-    version()
+    version() // cache-buster: fuerza releer el archivo tras guardar o refrescar
     const row = selected()
     if (!row) return { text: "", note: "sin archivos", binary: false }
     if (row.dir) return { text: "", note: "", binary: false }
@@ -386,7 +427,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     return max
   })
 
-  const mcpList = () => context.data.location.mcp.server.list(location()) ?? []
+  const mcpList = createMemo(() => context.data.location.mcp.server.list(location()) ?? [])
 
   const move = (delta: number) => {
     const total = rows().length
@@ -465,8 +506,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const saveEdit = () => {
     const file = editing()
-    if (!file) return
-    const result = handleAsync(() => writeFileSync(file.path, editor?.plainText ?? file.text), "File.save")
+    if (!file || !editor) return
+    const text = editor.plainText
+    const result = handleAsync(() => writeFileSync(file.path, text), "File.save")
     if (!result.ok) {
       reportError("File.save")
       return
@@ -516,25 +558,25 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
       id: "sh4dow-file-browser.scroll-x-left",
       title: "Scroll horizontal a la izquierda",
       bind: "shift+left",
-      run: () => listScroll?.scrollBy({ x: -4, y: 0 }),
+      run: () => listScroll?.scrollBy({ x: -SCROLL_STEP, y: 0 }),
     },
     {
       id: "sh4dow-file-browser.scroll-x-right",
       title: "Scroll horizontal a la derecha",
       bind: "shift+right",
-      run: () => listScroll?.scrollBy({ x: 4, y: 0 }),
+      run: () => listScroll?.scrollBy({ x: SCROLL_STEP, y: 0 }),
     },
     {
       id: "sh4dow-file-browser.preview-left",
       title: "Preview: scroll a la izquierda",
       bind: "alt+left",
-      run: () => previewScroll?.scrollBy({ x: -4, y: 0 }),
+      run: () => previewScroll?.scrollBy({ x: -SCROLL_STEP, y: 0 }),
     },
     {
       id: "sh4dow-file-browser.preview-right",
       title: "Preview: scroll a la derecha",
       bind: "alt+right",
-      run: () => previewScroll?.scrollBy({ x: 4, y: 0 }),
+      run: () => previewScroll?.scrollBy({ x: SCROLL_STEP, y: 0 }),
     },
     {
       id: "sh4dow-file-browser.preview-up",
@@ -549,7 +591,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
       run: () => previewScroll?.scrollBy({ x: 0, y: 1 }),
     },
     { id: "sh4dow-file-browser.edit", title: "Editar archivo", bind: "e", enabled: canEdit, run: startEdit },
-    { id: "sh4dow-file-browser.open-external", title: "Abrir con la app del sistema", bind: "o", enabled: () => isVideo(selected()) || isExternal(selected()), run: openExternally },
+    { id: "sh4dow-file-browser.open-external", title: "Abrir con la app del sistema", bind: "o", enabled: () => selectedImage() || selectedVideo() || selectedExternal(), run: openExternally },
     { id: "sh4dow-file-browser.files", title: "Mostrar / ocultar archivos", bind: "f", run: toggleFiles },
     { id: "sh4dow-file-browser.refresh", title: "Refrescar", bind: "r", run: refresh },
     { id: "sh4dow-file-browser.close", title: "Cerrar panel", bind: "q", run: close },
@@ -564,7 +606,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     enabled: () => !!editing() || props.panel.focused,
     keys: () => (editing() ? editCommands : commands),
   }
-  setController(instance)
+  createEffect(() => setController(instance))
   onCleanup(() => {
     if (controller() === instance) setController(undefined)
   })
@@ -620,7 +662,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
         </text>
         <text fg={theme.text.muted} wrapMode="none" flexGrow={1} />
         <text fg={theme.text.muted} wrapMode="none">
-          {editing() ? "(Ctrl + S) Guardar Archivo" : canEdit() ? "(e) Editar Archivo" : isVideo(selected()) ? "(o) Abrir Video" : isExternal(selected()) ? "(o) Abrir Archivo" : ""}
+          {editing() ? "(Ctrl + S) Guardar Archivo" : canEdit() ? "(e) Editar Archivo" : selectedVideo() ? "(o) Abrir Video" : selectedExternal() ? "(o) Abrir Archivo" : selectedImage() ? "(o) Abrir Imagen" : ""}
         </text>
       </box>
 
@@ -643,25 +685,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
             minHeight={0}
             scrollX
             scrollY
-            wrapperOptions={{ backgroundColor: "black" }}
-            viewportOptions={{ backgroundColor: "black" }}
-            contentOptions={{ backgroundColor: "black" }}
-            horizontalScrollbarOptions={{
-              showArrows: false,
-              height: 1,
-              trackOptions: {
-                backgroundColor: "black",
-                foregroundColor: theme.text.action.primary.selected,
-              },
-            }}
-            verticalScrollbarOptions={{
-              showArrows: false,
-              width: 1,
-              trackOptions: {
-                backgroundColor: "black",
-                foregroundColor: theme.text.action.primary.selected,
-              },
-            }}
+            {...scrollProps(theme)}
           >
             <Index each={rows()}>
               {(row, position) => (
@@ -730,7 +754,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
               paddingLeft={3}
               paddingRight={3}
               paddingTop={1}
-              backgroundColor="black"
+              backgroundColor={PANE_BG}
             >
               <Show when={!editing()}>
               <box height={1} flexShrink={0} paddingLeft={1} paddingRight={1} flexDirection="row" gap={1}>
@@ -742,27 +766,27 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                 </text>
               </box>
 
-              <Show when={isImage(selected())}>
-                <image source={selected()!.path} fit="fit" flexGrow={1} minHeight={0} />
+              <Show when={selectedImage()}>
+                <image source={selected()?.path ?? ""} fit="fit" flexGrow={1} minHeight={0} />
               </Show>
-              <Show when={isVideo(selected()) || isExternal(selected())}>
+              <Show when={selectedVideo() || selectedExternal()}>
                 <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-                  <TypeIcon path={selected()!.path} color={theme.text.muted} />
+                  <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
                   <text fg={theme.text.muted}>
-                    {isVideo(selected()) ? "No se puede visualizar aquí con audio." : "No se puede visualizar aquí."}
+                    {selectedVideo() ? "No se puede visualizar aquí con audio." : "No se puede visualizar aquí."}
                   </text>
                   <text fg={theme.text.action.primary.selected} onMouseUp={openExternally}>
                     Abrir con la app del sistema
                   </text>
                 </box>
               </Show>
-              <Show when={!isImage(selected()) && !isVideo(selected()) && !isExternal(selected()) && preview().binary}>
+              <Show when={!selectedImage() && !selectedVideo() && !selectedExternal() && preview().binary}>
                 <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-                  <TypeIcon path={selected()!.path} color={theme.text.muted} />
+                  <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
                   <text fg={theme.text.muted}>No se puede visualizar: archivo binario</text>
                 </box>
               </Show>
-              <Show when={!isImage(selected()) && !preview().binary}>
+              <Show when={!selectedImage() && !preview().binary}>
               <box height={1} flexShrink={0} />
 
               <scrollbox
@@ -771,25 +795,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                 minHeight={0}
                 scrollX
                 scrollY
-                wrapperOptions={{ backgroundColor: "black" }}
-                viewportOptions={{ backgroundColor: "black" }}
-                contentOptions={{ backgroundColor: "black", flexDirection: "row" }}
-                horizontalScrollbarOptions={{
-                  showArrows: false,
-                  height: 1,
-                  trackOptions: {
-                    backgroundColor: "black",
-                    foregroundColor: theme.text.action.primary.selected,
-                  },
-                }}
-                verticalScrollbarOptions={{
-                  showArrows: false,
-                  width: 1,
-                  trackOptions: {
-                    backgroundColor: "black",
-                    foregroundColor: theme.text.action.primary.selected,
-                  },
-                }}
+                {...scrollProps(theme, { flexDirection: "row" })}
               >
                 <code
                   content={preview().text}
@@ -811,8 +817,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                     initialValue={file.text}
                     flexGrow={1}
                     minHeight={0}
-                    backgroundColor="black"
-                    focusedBackgroundColor="black"
+                    backgroundColor={PANE_BG}
+                    focusedBackgroundColor={PANE_BG}
                     textColor={theme.text.base}
                     focusedTextColor={theme.text.base}
                   />
