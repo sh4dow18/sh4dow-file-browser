@@ -136,6 +136,29 @@ const ICONS: Record<string, string> = {
   lock: "\ue672",
   txt: "\u{f0219}",
   pdf: "\ueaeb",
+  mp4: "\uf03d",
+  mkv: "\uf03d",
+  mov: "\uf03d",
+  avi: "\uf03d",
+  webm: "\uf03d",
+  m4v: "\uf03d",
+  wmv: "\uf03d",
+  flv: "\uf03d",
+  mpg: "\uf03d",
+  mpeg: "\uf03d",
+  ogv: "\uf03d",
+  "3gp": "\uf03d",
+  doc: "\uf1c2",
+  docx: "\uf1c2",
+  odt: "\uf1c2",
+  rtf: "\uf1c2",
+  xls: "\uf1c3",
+  xlsx: "\uf1c3",
+  ods: "\uf1c3",
+  ppt: "\uf1c4",
+  pptx: "\uf1c4",
+  odp: "\uf1c4",
+  epub: "\uf02d",
   zip: "\uf410",
   log: "\u{f0331}",
   makefile: "\ue779",
@@ -219,6 +242,14 @@ interface Controller {
 }
 
 const [controller, setController] = createSignal<Controller>()
+
+function TypeIcon(props: { path: string; color: string }) {
+  return (
+    <text fg={props.color} wrapMode="none">
+      {ICONS[extOf(props.path)] ?? FILE_ICON}
+    </text>
+  )
+}
 
 function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const context = props.context
@@ -642,7 +673,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
               </Show>
               <Show when={isVideo(selected()) || isExternal(selected())}>
                 <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-                  <ascii-font text="X" font="block" color={theme.text.muted} />
+                  <TypeIcon path={selected()!.path} color={theme.text.muted} />
                   <text fg={theme.text.muted}>
                     {isVideo(selected()) ? "No se puede visualizar aquí con audio." : "No se puede visualizar aquí."}
                   </text>
@@ -653,7 +684,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
               </Show>
               <Show when={!isImage(selected()) && !isVideo(selected()) && !isExternal(selected()) && preview().binary}>
                 <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-                  <ascii-font text="X" font="block" color={theme.text.muted} />
+                  <TypeIcon path={selected()!.path} color={theme.text.muted} />
                   <text fg={theme.text.muted}>No se puede visualizar: archivo binario</text>
                 </box>
               </Show>
@@ -785,13 +816,16 @@ export default Plugin.define({
     const tryOpen = (sessionID: string, attempt = 0) => {
       const route = context.ui.router.current()
       if (route.type === "session" && route.sessionID === sessionID && context.ui.panel.open(ROUTE)) return
-      if (attempt < 20) setTimeout(() => tryOpen(sessionID, attempt + 1), 50)
+      if (attempt < 60) setTimeout(() => tryOpen(sessionID, attempt + 1), 100)
     }
 
     const initialRoute = context.ui.router.current()
     if (initialRoute.type === "session") tryOpen(initialRoute.sessionID)
 
     const offViewed = context.data.on("session.viewed", (event) => {
+      tryOpen(event.data.sessionID)
+    })
+    const offCreated = context.data.on("session.created", (event) => {
       tryOpen(event.data.sessionID)
     })
 
@@ -806,6 +840,7 @@ export default Plugin.define({
 
     return () => {
       offViewed()
+      offCreated()
       offSlot()
     }
   },
