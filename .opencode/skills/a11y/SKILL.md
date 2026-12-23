@@ -1,6 +1,6 @@
 ---
 name: a11y
-description: Use when building or changing any panel UI in sh4dow-file-browser to keep it keyboard-operable with visible ordered focus, contrast tokens, and async state announced in a Spanish status line.
+description: Use when building or changing any panel UI in sh4dow-file-browser to keep it keyboard-operable with visible ordered focus, contrast tokens, and async state announced in a localized status line.
 license: MIT
 compatibility: opencode
 ---
@@ -16,16 +16,16 @@ This skill covers ONLY accessibility of the TUI panel. It does NOT cover copy, t
 3. Editing: while a `textarea` edit is open it owns text keys; panel keymap commands are disabled except save/cancel, and Escape restores the previous selection.
 4. Dialog/confirm states (e.g. overwrite): keys stay captured by the panel layer, Escape closes, cancel returns focus to the row that opened it.
 5. Contrast: use `context.theme` tokens only (`text.base`, `text.muted`, `text.action.primary.selected`, `background.base`, `background.raised.base`, `background.raised.max`, `feedback.success`, `feedback.error`). Never hardcode colors.
-6. Never communicate by color alone: every state (loading, saved, error, empty, editing) has a Spanish text label rendered with `text` in addition to color.
-7. Async: loading and results are announced in one status line (`text`) with Spanish wording (`"Guardando…"`, `"Guardado"`, `"No se pudo abrir el archivo"`), not by a transient color change.
-8. Layout: keep the status line and the focused row visible at narrow and short terminal sizes; nothing essential may be clipped. Only use renderable components: `box`, `text`, `scrollbox`, `image`, `code`, `textarea`.
+6. Never communicate by color alone: every state (loading, saved, error, empty, editing) has a text label rendered with `text` in addition to color. Accepted exception: the MCP footer dot (`●` green connected / red error) is a compact indicator next to the server name.
+7. Async: loading and results are announced in one status line (`text`) with localized wording from `strings.ts` (English default, Spanish with the language key: `"Saving…"`, `"Saved"`, `"Could not open the file"`), not by a transient color change.
+8. Layout: keep the status line and the focused row visible at narrow and short terminal sizes; nothing essential may be clipped. Only use renderable components: `box`, `text`, `scrollbox`, `image`, `code`, `markdown`, `textarea`.
 
 ## Checklist
 
 - [ ] Walk the panel with keyboard only: open, navigate, expand, preview, edit, save, close.
 - [ ] Each click path has an equivalent keymap command.
 - [ ] After every move, focus/selection is visible on screen.
-- [ ] Success and error states show Spanish text, not only color.
+- [ ] Success and error states show localized text, not only color.
 - [ ] Text input does not trigger navigation or shortcut commands.
 
 ## Verification

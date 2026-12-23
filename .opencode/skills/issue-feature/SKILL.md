@@ -1,41 +1,41 @@
 ---
 name: issue-feature
-description: Use when asked to generate a GitHub issue for a new feature in sh4dow-file-browser to output copyable Spanish markdown with only the project fields.
+description: Use when asked to generate a GitHub issue for a new feature in sh4dow-file-browser to output copyable English markdown with only the project fields.
 license: MIT
 compatibility: opencode
 ---
 
-# Issue Feature — markdown copiable, nivel proceso
+# Issue Feature — copyable markdown, process level
 
-This skill covers ONLY issue text generation for features. It does NOT change code, create branches, or file the issue. Sin templates `.github/` aún: este formato ES el estándar a usar.
+This skill covers ONLY issue text generation for features. It does NOT change code, create branches, or file the issue. No `.github/` templates yet: this format IS the standard to use.
 
-## Orden
+## Order
 
-- Input: solo el título. Inferir contenido razonable + contexto repo; nunca inventar scope ajeno.
-- Output: SOLO bloque markdown copiable, sin intro/outro, con EXACTAMENTE estos campos en orden:
-  `## Historia de Usuario`, `## Descripción`, `## Criterios de Aceptación`, `## Objetivo`, `## Reportado por`, `## Mockups`.
-- `Historia de Usuario`: formato `**Como** [rol]`, `**Quiero** [funcionalidad]`, `**Para** [beneficio]`.
-- `Criterios de Aceptación`: checklist `- [ ] ...` derivado del título.
-- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; marcar solo lo implicado, default `General` si dudoso.
-- `Mockups`: `_N/A_` si no hay. Todo español, proceso, sin código/SQL/archivos/secrets.
+- Input: the title only. Infer reasonable content + repo context; never invent foreign scope.
+- Output: ONLY a copyable markdown block, no intro/outro, with EXACTLY these fields in order:
+  `## User Story`, `## Description`, `## Acceptance Criteria`, `## Objective`, `## Reported by`, `## Mockups`.
+- `User Story`: format `**As** [role]`, `**I want** [feature]`, `**So that** [benefit]`.
+- `Acceptance Criteria`: `- [ ] ...` checklist derived from the title.
+- `Objective`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; mark only what is implied, default `General` when unsure.
+- `Mockups`: `_N/A_` when there are none. All in English, process level, no code/SQL/files/secrets.
 
-## Ejemplo formato
+## Format example
 
 ```md
-## Historia de Usuario
-**Como** usuario móvil
-**Quiero** descargar una temporada completa
-**Para** verla sin conexión
+## User Story
+**As** a mobile user
+**I want** to download a full season
+**So that** I can watch it offline
 
-## Descripción
-Permitir descarga masiva desde el detalle con selector de calidad y progreso.
+## Description
+Allow bulk download from the detail page with a quality selector and progress.
 
-## Criterios de Aceptación
-- [ ] Modal masivo visible desde detalle TV-show
-- [ ] Progreso por episodio y cancelación
-- [ ] Contenido disponible en /downloads offline
+## Acceptance Criteria
+- [ ] Bulk modal visible from the TV-show detail
+- [ ] Per-episode progress and cancellation
+- [ ] Content available offline in /downloads
 
-## Objetivo
+## Objective
 - [x] File Explorer
 - [ ] Preview
 - [ ] Editor
@@ -45,19 +45,19 @@ Permitir descarga masiva desde el detalle con selector de calidad y progreso.
 - [ ] Theming/Icons
 - [ ] General
 
-## Reportado por
-_Por definir_
+## Reported by
+_To be defined_
 
 ## Mockups
 _N/A_
 ```
 
-## Verificación
+## Verification
 
-- 6 secciones exactas, historia Como/Quiero/Para, español.
+- 6 exact sections, As/I want/So that story, English.
 
 ## Out of scope
 
-- Do NOT commit/push ni llamar GitHub API. Solo markdown.
-- Do NOT definir flujo end-to-end aquí. See `issue-flow`.
-- Do NOT definir rama/commit aquí. See `git-flow`.
+- Do NOT commit/push or call the GitHub API. Markdown only.
+- Do NOT define the end-to-end flow here. See `issue-flow`.
+- Do NOT define branch/commit here. See `git-flow`.

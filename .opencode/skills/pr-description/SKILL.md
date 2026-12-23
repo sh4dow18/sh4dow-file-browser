@@ -1,6 +1,6 @@
 ---
 name: pr-description
-description: Use when asked for a pull request description in sh4dow-file-browser to output copyable Spanish markdown per project template at process level.
+description: Use when asked for a pull request description in sh4dow-file-browser to output copyable English markdown per project template at process level.
 license: MIT
 compatibility: opencode
 ---
@@ -9,52 +9,52 @@ compatibility: opencode
 
 This skill covers ONLY PR text generation. It does NOT change code, run builds, or decide branch names.
 
-## Orden
+## Order
 
-- Base: diff rama actual vs `develop` (`git status`, `git diff`, `git log --oneline -10`). Nunca inventar cambios.
-- Output: SOLO bloque markdown copiable con:
-  `# Pull Request`, `## Historia de Usuario (Como/Quiero/Para)`, `## Descripcion`, `## Cambios realizados`, `## Como probar`, `## Criterios de Aceptacion`, `## Capturas (si aplica)`.
-- Nivel proceso, NO técnico: describir qué puede hacer ahora el visitante y cómo fluye (player offline, descargas, login, catálogo). Sin method names, sin SQL, sin listas de archivos salvo necesario para probar.
-- Target `develop` salvo `develop->main` o `main->release/*` checkpoint. Título vive en `git-flow`; este skill solo escribe el body.
-- Ramas `Docs/*`: body solo acepta cambios `docs:`.
+- Base: current branch diff vs `develop` (`git status`, `git diff`, `git log --oneline -10`). Never invent changes.
+- Output: ONLY a copyable markdown block with:
+  `# Pull Request`, `## User Story (As/I want/So that)`, `## Description`, `## Changes made`, `## How to test`, `## Acceptance Criteria`, `## Screenshots (if applicable)`.
+- Process level, NOT technical: describe what the visitor can do now and how it flows (offline player, downloads, login, catalog). No method names, no SQL, no file lists except what is needed to test.
+- Target `develop` except `develop->main` or `main->release/*` checkpoint. The title lives in `git-flow`; this skill only writes the body.
+- `Docs/*` branches: the body only accepts `docs:` changes.
 
-## Ejemplo formato
+## Format example
 
 ```md
 # Pull Request
-## Historia de Usuario (Como/Quiero/Para)
-**Como** usuario sin internet
-**Quiero** ver mis descargas
-**Para** seguir viendo offline
+## User Story (As/I want/So that)
+**As** a user without internet
+**I want** to see my downloads
+**So that** I can keep watching offline
 
-## Descripcion
-La página /downloads ahora lista y reproduce contenido descargado sin conexión.
+## Description
+The /downloads page now lists and plays downloaded content without a connection.
 
-## Cambios realizados
-- Lista offline con portada y progreso
-- Reproducción offline en player
-- Toast ES ante error de lectura
+## Changes made
+- Offline list with cover and progress
+- Offline playback in the player
+- ES toast on read error
 
-## Como probar
-1. Descargar una película en 360p
-2. Activar modo avión
-3. Ir a /downloads y reproducir
+## How to test
+1. Download a movie in 360p
+2. Turn on airplane mode
+3. Go to /downloads and play
 
-## Criterios de Aceptacion
-- [ ] Lista visible sin internet
-- [ ] Play offline sin errores
-- [ ] Build limpio
+## Acceptance Criteria
+- [ ] List visible without internet
+- [ ] Offline play without errors
+- [ ] Clean build
 
-## Capturas (si aplica)
-_Agregar evidencia_
+## Screenshots (if applicable)
+_Add evidence_
 ```
 
-## Verificación
+## Verification
 
-- 7 secciones, español, refleja diff real contra `develop`, sin secrets.
+- 7 sections, English, reflects the real diff against `develop`, no secrets.
 
 ## Out of scope
 
-- Do NOT commit/push aquí. Solo markdown.
-- Do NOT incluir secrets, connection strings o IPs.
-- Do NOT definir branch naming aquí. See `git-flow`.
+- Do NOT commit/push here. Markdown only.
+- Do NOT include secrets, connection strings or IPs.
+- Do NOT define branch naming here. See `git-flow`.
