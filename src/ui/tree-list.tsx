@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/solid */
 import { TextAttributes } from "@opentui/core"
 import type { JSX } from "@opentui/solid"
 import { Index } from "solid-js"

@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/solid */
 import type { JSX } from "@opentui/solid"
 import { EXTS, FILE_ICON } from "../constants/filetypes"
 import { extOf } from "../lib/paths"
