@@ -3,8 +3,8 @@ import { Show } from "solid-js"
 import { filetypeFor } from "../lib/paths"
 import { tr } from "../state/module"
 import type { PreviewPaneProps } from "../types/components"
-import { TypeIcon } from "./type-icon"
 import { scrollProps } from "./theme"
+import { TypeIcon } from "./type-icon"
 // Non-edit preview: path header, media and binary fallbacks, then text or markdown.
 export function PreviewPane(props: PreviewPaneProps): JSX.Element {
   const theme = props.context.theme
@@ -25,14 +25,7 @@ export function PreviewPane(props: PreviewPaneProps): JSX.Element {
       </Show>
       {/* Videos and host-owned files cannot render inline; offer external open instead. */}
       <Show when={props.selectedVideo || props.selectedExternal}>
-        <box
-          flexGrow={1}
-          minHeight={0}
-          alignItems="center"
-          justifyContent="center"
-          flexDirection="column"
-          gap={1}
-        >
+        <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
           {/* biome-ignore format: keep custom component props one per line */}
           <TypeIcon
             path={props.selected?.path ?? ""}
@@ -49,14 +42,7 @@ export function PreviewPane(props: PreviewPaneProps): JSX.Element {
       </Show>
       {/* Binary files that are not media/external get a simple fallback with the glyph. */}
       <Show when={!props.selectedImage && !props.selectedVideo && !props.selectedExternal && props.preview.binary}>
-        <box
-          flexGrow={1}
-          minHeight={0}
-          alignItems="center"
-          justifyContent="center"
-          flexDirection="column"
-          gap={1}
-        >
+        <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
           {/* biome-ignore format: keep custom component props one per line */}
           <TypeIcon
             path={props.selected?.path ?? ""}

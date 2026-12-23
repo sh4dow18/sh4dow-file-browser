@@ -24,7 +24,12 @@ export const readGitBranch = (dir: string): string => {
   const head = handleAsync(() => {
     const gitDir = statSync(dotGit).isDirectory()
       ? dotGit
-      : path.resolve(dir, readFileSync(dotGit, "utf8").trim().replace(/^gitdir:\s*/, ""))
+      : path.resolve(
+          dir,
+          readFileSync(dotGit, "utf8")
+            .trim()
+            .replace(/^gitdir:\s*/, ""),
+        )
     return readFileSync(path.join(gitDir, "HEAD"), "utf8").trim()
   }, "Project.branch")
   // Read failures degrade to no branch instead of breaking the header.

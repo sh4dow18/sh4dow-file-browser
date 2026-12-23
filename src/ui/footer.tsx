@@ -22,9 +22,7 @@ export function Footer(props: FooterProps): JSX.Element {
             {/* Connected servers use success color; failures use error color. */}
             <text
               fg={
-                server.status.status === "connected"
-                  ? theme.text.feedback.success.base
-                  : theme.text.feedback.error.base
+                server.status.status === "connected" ? theme.text.feedback.success.base : theme.text.feedback.error.base
               }
               wrapMode="none"
             >
