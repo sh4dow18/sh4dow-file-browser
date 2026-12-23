@@ -40,6 +40,9 @@ const en = {
     "Layout.toggle": "The panel could not be updated.",
     "Language.toggle": "The language could not be saved.",
   },
+  help: {
+    title: "Keyboard shortcuts",
+  },
   commands: {
     down: "Next file",
     up: "Previous file",
@@ -60,6 +63,7 @@ const en = {
     save: "Save file",
     cancel: "Cancel edit",
     language: "Switch to Spanish",
+    help: "Show help",
     open: "Sh4dow File Browser: open",
   },
 }
@@ -113,6 +117,9 @@ const es: Messages = {
     "Layout.toggle": "No se pudo actualizar el panel.",
     "Language.toggle": "No se pudo guardar el idioma.",
   },
+  help: {
+    title: "Atajos de teclado",
+  },
   commands: {
     down: "Siguiente archivo",
     up: "Archivo anterior",
@@ -133,6 +140,7 @@ const es: Messages = {
     save: "Guardar archivo",
     cancel: "Cancelar edición",
     language: "Cambiar a inglés",
+    help: "Mostrar ayuda",
     open: "Sh4dow File Browser: abrir",
   },
 }

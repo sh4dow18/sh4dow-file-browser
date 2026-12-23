@@ -91,3 +91,13 @@ export const readHead = (filePath: string, limitBytes: number) => {
     closeSync(fd)
   }
 }
+
+export const parseGitignore = (text: string): Set<string> => {
+  const names = new Set<string>()
+  for (const raw of text.split("\n")) {
+    const name = raw.trim().replace(/\/+$/, "")
+    if (!name || name.startsWith("#") || name.startsWith("!") || name.includes("/") || name.includes("*")) continue
+    names.add(name)
+  }
+  return names
+}

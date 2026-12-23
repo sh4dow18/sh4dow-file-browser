@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { clampIndex, clipLines, extOf, filetypeFor, flattenTree, isBinaryText, readHead } from "../lib"
+import { clampIndex, clipLines, extOf, filetypeFor, flattenTree, isBinaryText, parseGitignore, readHead } from "../lib"
 
 describe("extOf", () => {
   it("returns the lowercase extension", () => expect(extOf("Panel.TSX")).toBe("tsx"))
@@ -96,5 +96,17 @@ describe("readHead", () => {
   })
   it("throws for a missing file", () => {
     expect(() => readHead(path.join(tmpdir(), "sfb-missing.txt"), 10)).toThrow()
+  })
+})
+
+describe("parseGitignore", () => {
+  it("keeps plain names and strips trailing slashes", () => {
+    expect(parseGitignore("dist/\ncoverage\n")).toEqual(new Set(["dist", "coverage"]))
+  })
+  it("skips comments, blanks, negations, wildcards and nested paths", () => {
+    expect(parseGitignore("# note\n\n!keep\n*.log\nsrc/generated\n.env\n")).toEqual(new Set([".env"]))
+  })
+  it("dedupes entries", () => {
+    expect(parseGitignore("tmp\ntmp/\n")).toEqual(new Set(["tmp"]))
   })
 })

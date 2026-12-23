@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 
 import { spawn } from "node:child_process"
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
@@ -25,6 +25,7 @@ import {
   filetypeFor,
   flattenTree,
   isBinaryText,
+  parseGitignore,
   readHead,
   type TreeEntry,
   type TreeRow,
@@ -136,6 +137,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const [expanded, setExpanded] = createSignal<Set<string>>(new Set())
   const [dirs, setDirs] = createSignal<Record<string, TreeEntry[]>>({})
+  const [gitignored, setGitignored] = createSignal<Set<string>>(new Set())
   const [index, setIndex] = createSignal(0)
   const [editing, setEditing] = createSignal<{ path: string; text: string } | null>(null)
   const [markdownPreview, setMarkdownPreview] = createSignal(false)
@@ -148,10 +150,11 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const loadDir = (dir: string) => {
     if (dirs()[dir]) return
+    const ignored = new Set([...IGNORED, ...gitignored()])
     const result = handleAsync(
       () =>
         readdirSync(dir, { withFileTypes: true })
-          .filter((entry) => !IGNORED.has(entry.name))
+          .filter((entry) => !ignored.has(entry.name))
           .map((entry) => ({ name: entry.name, dir: entry.isDirectory() }))
           .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)),
       "Tree.walk",
@@ -168,6 +171,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
       setDirs({})
       setExpanded(new Set<string>())
       setIndex(0)
+      const gitignore = path.join(dir, ".gitignore")
+      const text = existsSync(gitignore) ? handleAsync(() => readFileSync(gitignore, "utf8"), "Tree.walk") : undefined
+      setGitignored(text?.ok ? parseGitignore(text.value) : new Set<string>())
       loadDir(dir)
     }),
   )
@@ -189,6 +195,13 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const selectedVideo = createMemo(() => isVideo(selected()))
   const selectedExternal = createMemo(() => isExternal(selected()))
   const markdownMode = createMemo(() => markdownPreview() && isMarkdown(selected()))
+
+  createEffect(
+    on(
+      () => selected()?.path,
+      () => setMarkdownPreview(false),
+    ),
+  )
 
   const preview = createMemo(() => {
     const row = selected()
@@ -380,6 +393,13 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     return [base, markdown].filter(Boolean).join(" · ")
   })
 
+  const showHelp = () => {
+    const lines = commands()
+      .filter((command) => command.bind)
+      .map((command) => `${String(command.bind).padEnd(14)}${command.title ?? ""}`)
+    return context.ui.dialog.alert({ title: t().help.title, message: lines.join("\n") })
+  }
+
   const commands = createMemo<KeymapCommand[]>(() => [
     { id: "sh4dow-file-browser.down", title: t().commands.down, bind: "down,j", run: () => move(1) },
     { id: "sh4dow-file-browser.up", title: t().commands.up, bind: "up,k", run: () => move(-1) },
@@ -438,6 +458,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     },
     { id: "sh4dow-file-browser.files", title: t().commands.files, bind: "f", run: toggleFiles },
     { id: "sh4dow-file-browser.language", title: t().commands.language, bind: "t", run: toggleLanguage },
+    { id: "sh4dow-file-browser.help", title: t().commands.help, bind: "?", run: showHelp },
     { id: "sh4dow-file-browser.refresh", title: t().commands.refresh, bind: "r", run: refresh },
     { id: "sh4dow-file-browser.close", title: t().commands.close, bind: "q", run: close },
   ])
@@ -748,7 +769,10 @@ export default Plugin.define({
           bind: "<leader>s",
           run() {
             dismissedSession = undefined
-            handleAsync(() => context.ui.panel.open(ROUTE), "Session.open")
+            const result = handleAsync(() => context.ui.panel.open(ROUTE), "Session.open")
+            if (!result.ok || !result.value) {
+              context.ui.toast.show({ message: t().errors["Session.open"], variant: "error" })
+            }
           },
         },
       ],
