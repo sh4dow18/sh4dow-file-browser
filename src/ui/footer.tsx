@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/solid */
 import type { JSX } from "@opentui/solid"
 import { For } from "solid-js"
 import type { FooterProps } from "../types/components"
