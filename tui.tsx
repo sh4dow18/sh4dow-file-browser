@@ -5,21 +5,12 @@ import type { JSX } from "@opentui/solid"
 import { Show } from "solid-js"
 import { OPEN_MAX_ATTEMPTS, OPEN_RETRY_MS, ROUTE } from "./src/constants/panel"
 import { handleAsync } from "./src/services/logging"
-import { clearDismissed, controller, isDismissed, tr } from "./src/state/module"
+import { clearDismissed, isDismissed, tr } from "./src/state/module"
 import { SessionSidebar } from "./src/ui/panel"
 // Register the keymap layers, auto-open hooks and slot renderer; keep the default export at the bottom.
 export default Plugin.define({
   id: "sh4dow-file-browser",
   setup(context) {
-    // Panel keymap layer delegates to the controller published by the mounted SessionSidebar.
-    context.keymap.layer(() => {
-      const current = controller()
-      return {
-        priority: 120,
-        enabled: () => !!current && current.enabled(),
-        commands: current?.keys() ?? [],
-      }
-    })
     // Global layer exposes the palette/leader shortcut that opens the panel on demand.
     context.keymap.layer(() => ({
       mode: "global",

@@ -22,9 +22,8 @@ import { handleAsync, logError } from "../services/logging"
 import { openPath } from "../services/open"
 import { loadPreview } from "../services/preview"
 import { readTextLimited, saveText } from "../services/text"
-import { controller, dismissSession, formatCount, language, setController, setLanguage, tr } from "../state/module"
+import { dismissSession, formatCount, language, setLanguage, tr } from "../state/module"
 import type { SessionSidebarProps } from "../types/components"
-import type { Controller } from "../types/controller"
 import type { EditorBuffer, LanguageMemory, LayoutMemory, ScrollDelta, Status } from "../types/panel"
 import type { PreviewSource, PreviewView } from "../types/preview"
 import type { ErrorKey, Locale } from "../types/strings"
@@ -55,6 +54,8 @@ export function SessionSidebar(props: SessionSidebarProps): JSX.Element {
   const [storedLanguage, updateLanguage] = context.storage.store<LanguageMemory>("language", {
     initial: { locale: "en" },
   })
+  // Sync locale once at mount; the host store proxy goes stale after writes, so never re-sync reactively.
+  setLanguage(storedLanguage.locale)
   // Tree expansion and per-directory listings are cached for the current root.
   const [expanded, setExpanded] = createSignal<Set<string>>(new Set())
   const [dirs, setDirs] = createSignal<Record<string, TreeEntry[]>>({})
@@ -63,6 +64,8 @@ export function SessionSidebar(props: SessionSidebarProps): JSX.Element {
   const [index, setIndex] = createSignal(0)
   // Open editor buffer; null means the preview view is active.
   const [editing, setEditing] = createSignal<EditorBuffer | null>(null)
+  // Local epoch bumped on each language toggle; keyed remount below re-reads tr() because host text insertion may not repaint on module-signal change.
+  const [localeEpoch, setLocaleEpoch] = createSignal(0)
   // Raw-source toggle for markdown files; reset when the selection moves to another path.
   const [markdownPreview, setMarkdownPreview] = createSignal(false)
   // Bounded preview cache avoids rereading unchanged files while moving through rows.
@@ -203,9 +206,14 @@ export function SessionSidebar(props: SessionSidebarProps): JSX.Element {
   }
   // Hide the banner without touching other state.
   const clearStatus = (): void => setStatus(undefined)
-  // Flip between English and Spanish, persisting the locale and surfacing storage errors.
+  // Flip between English and Spanish, applying locally at once and persisting for the next mount.
   const toggleLanguage = (): void => {
-    const next: Locale = language() === "en" ? "es" : "en"
+    const current: Locale = language()
+    const next: Locale = current === "en" ? "es" : "en"
+    // Apply immediately; only a failed persist below reverts this.
+    setLanguage(next)
+    // Bump the local epoch so the keyed subtree remounts with fresh localized strings.
+    setLocaleEpoch((epoch) => epoch + 1)
     // Persist through the host storage wrapper so failures become banner errors.
     const result = handleAsync(
       () =>
@@ -214,11 +222,13 @@ export function SessionSidebar(props: SessionSidebarProps): JSX.Element {
         }),
       "Language.toggle",
     )
-    // Clear any previous error only when the async storage write succeeds.
     void result.then((saved) => {
       if (saved.ok) {
         clearStatus()
       } else {
+        // Persist failed; restore the previous locale and surface the banner error.
+        setLanguage(current)
+        setLocaleEpoch((epoch) => epoch + 1)
         reportError("Language.toggle")
       }
     })
@@ -507,19 +517,13 @@ export function SessionSidebar(props: SessionSidebarProps): JSX.Element {
     cmd("save", tr().commands.save, "ctrl+s", saveEdit),
     cmd("cancel", tr().commands.cancel, "escape", cancelEdit),
   ])
-  // Controller publishes enabled state and active keymap; the host layer reads these on every key.
-  const instance: Controller = {
+  // Register the panel layer here, inside the slot subtree; host disposes it on unmount.
+  context.keymap.layer(() => ({
+    priority: 120,
     enabled: (): boolean => !!editing() || props.panel.focused,
-    keys: (): KeymapCommand[] => (editing() ? editCommands() : commands()),
-  }
+    commands: editing() ? editCommands() : commands(),
+  }))
   // ── Effects & cleanup ──
-  // Keep the reactive locale signal in sync with the persisted language key.
-  createEffect(
-    on(
-      () => storedLanguage.locale,
-      (locale) => setLanguage(locale),
-    ),
-  )
   // Reset tree state whenever the host location root changes and preload its listing.
   createEffect(
     on(root, (dir) => {
@@ -544,14 +548,6 @@ export function SessionSidebar(props: SessionSidebarProps): JSX.Element {
       () => setMarkdownPreview(false),
     ),
   )
-  // Publish the mounted controller for the host keymap layer.
-  createEffect(() => setController(instance))
-  // Clear the controller on unmount only if this instance is still the active one.
-  onCleanup(() => {
-    if (controller() === instance) {
-      setController(undefined)
-    }
-  })
   // Keep the selected row visible by scrolling the list when the index moves.
   createEffect(() => {
     const current = index()
@@ -586,8 +582,9 @@ export function SessionSidebar(props: SessionSidebarProps): JSX.Element {
   })
   // ── Render ──
   return (
-    <box
-      width="100%"
+    <Show when={`locale-${localeEpoch()}`} keyed>
+      <box
+        width="100%"
       height="100%"
       flexDirection="column"
       // Opaque only while the project browser is open; transparent over the host otherwise.
@@ -657,6 +654,7 @@ export function SessionSidebar(props: SessionSidebarProps): JSX.Element {
       </box>
       {/* MCP server status footer lists each server with its connection state. */}
       <Footer context={context} servers={mcpList()} />
-    </box>
+      </box>
+    </Show>
   )
 }
