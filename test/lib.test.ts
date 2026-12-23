@@ -2,10 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
+import { parseGitignore } from "../src/lib/gitignore"
 import { clampIndex, extOf, filetypeFor } from "../src/lib/paths"
 import { clipLines, isBinaryText, readHead } from "../src/lib/text"
 import { flattenTree } from "../src/lib/tree"
-import { parseGitignore } from "../src/lib/gitignore"
+
 describe("extOf", () => {
   it("returns the lowercase extension", () => expect(extOf("Panel.TSX")).toBe("tsx"))
   // Node's path.extname treats a leading dot as a hidden name, not an extension.

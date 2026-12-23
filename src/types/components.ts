@@ -1,6 +1,6 @@
-import type { ScrollBoxRenderable, SyntaxStyle, TextareaRenderable } from "@opentui/core"
-import type { PanelInput } from "@opencode/plugin/tui/context"
 import type { Plugin } from "@opencode/plugin/tui"
+import type { PanelInput } from "@opencode/plugin/tui/context"
+import type { ScrollBoxRenderable, SyntaxStyle, TextareaRenderable } from "@opentui/core"
 import type { EditorBuffer, McpServer, Status } from "./panel"
 import type { PreviewView } from "./preview"
 import type { TreeRow } from "./tree"

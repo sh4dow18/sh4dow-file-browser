@@ -2,17 +2,26 @@ import type { KeymapCommand } from "@opencode/plugin/tui/context"
 import type { ScrollBoxRenderable, TextareaRenderable } from "@opentui/core"
 import type { JSX } from "@opentui/solid"
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js"
-import { EDIT_LIMIT_BYTES, IGNORED, PREVIEW_BYTES, PREVIEW_CACHE_MAX, PREVIEW_COLS, PREVIEW_LINES, ROUTE, SCROLL_STEP } from "../constants/panel"
 import { EXTERNAL_EXTS, MARKDOWN_EXTS, PHOTO_EXTS, VIDEO_EXTS } from "../constants/filetypes"
+import {
+  EDIT_LIMIT_BYTES,
+  IGNORED,
+  PREVIEW_BYTES,
+  PREVIEW_CACHE_MAX,
+  PREVIEW_COLS,
+  PREVIEW_LINES,
+  ROUTE,
+  SCROLL_STEP,
+} from "../constants/panel"
 import { clampIndex, extOf, parentOf } from "../lib/paths"
 import { clipLines, isBinaryText } from "../lib/text"
 import { flattenTree } from "../lib/tree"
 import { listEntries } from "../services/entries"
 import { readGitBranch, readGitignore } from "../services/git"
+import { handleAsync, logError } from "../services/logging"
+import { openPath } from "../services/open"
 import { loadPreview } from "../services/preview"
 import { readTextLimited, saveText } from "../services/text"
-import { openPath } from "../services/open"
-import { handleAsync, logError } from "../services/logging"
 import { controller, dismissSession, formatCount, language, setController, setLanguage, tr } from "../state/module"
 import type { SessionSidebarProps } from "../types/components"
 import type { Controller } from "../types/controller"
