@@ -1,0 +1,8 @@
+msg=$(head -n 1 "$1")
+case "$msg" in
+  "Merge"* | "Revert"* | "fixup!"* | "squash!"*) exit 0 ;;
+esac
+echo "$msg" | grep -Eq '^#[0-9]+ (feat|fix|refactor|docs|style|test|chore)\([a-z-]+\): .+' || {
+  echo "commit-msg: expected '#<issue> <type>(<scope>): <description>'"
+  exit 1
+}
