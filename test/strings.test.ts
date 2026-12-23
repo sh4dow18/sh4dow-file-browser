@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { MESSAGES } from "../src/strings"
+
 // Flattens nested catalog groups into dotted key paths because comparing only top-level
 // keys would miss keys added or removed inside a group.
 const shape = (value: unknown, prefix = ""): string[] => {

@@ -1,5 +1,5 @@
-import { type NativeResourceOwner, SyntaxStyle, type ThemeTokenStyle } from "@opentui/core"
 import type { Plugin } from "@opencode/plugin/tui"
+import { type NativeResourceOwner, SyntaxStyle, type ThemeTokenStyle } from "@opentui/core"
 // Build the syntax highlighting style from host theme tokens and register it with the native owner.
 export const createSyntaxStyle = (theme: Plugin.Context["theme"], owner: NativeResourceOwner): SyntaxStyle => {
   // Helper keeps the scope table compact while attaching optional bold/italic styling.

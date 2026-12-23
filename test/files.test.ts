@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { readGitBranch } from "../src/services/git"
+
 // Temp folders keep each case isolated from the real repository.
 const roots: string[] = []
 const makeRoot = (): string => {

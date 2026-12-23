@@ -5,11 +5,7 @@ import type { TreeRow } from "../types/tree"
 import { extOf } from "./paths"
 // Resolves glyph and theme color for a tree row: folders switch open/closed glyphs,
 // files use their extension metadata with a generic muted fallback.
-export const iconFor = (
-  row: TreeRow,
-  open: boolean,
-  theme: Plugin.Context["theme"],
-): FileGlyph => {
+export const iconFor = (row: TreeRow, open: boolean, theme: Plugin.Context["theme"]): FileGlyph => {
   // Directories use the open/closed folder glyph and stay secondary in the tree.
   if (row.dir) {
     return {

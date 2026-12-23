@@ -6,6 +6,7 @@ import { baseName } from "../lib/paths"
 import { tr } from "../state/module"
 import type { HeaderProps } from "../types/components"
 import type { Status } from "../types/panel"
+
 // Map status keys to localized text; saved uses its own success string.
 const statusText = (value: Status): string => (value.key === "saved" ? tr().status.saved : tr().errors[value.key])
 // Session header, project bar and transient status banner above the main split.
