@@ -98,7 +98,8 @@ The PR is not merged if a required check fails. There are no commitlint, branch-
 
 ### 2. Code review
 
-- At least **1 approval** on `develop`; **2 approvals** on `main` and `release/*` (`AGENTS.md`).
+- At least **1 approval** on `develop`; **2 approvals** on `main` and `release/*` (`AGENTS.md`), enforced by the `develop-approval` and `main-release-approval` rulesets, which admins bypass.
+- GitHub never allows approving your own PR, admin or not: an admin merges their own PR, and any other contributor needs an approval from someone else (an admin when the author is not one).
 - Reviewer verifies quality, conventions (`ts-format`, `tsx-structure`, `tui-theming`, `error-handling`, `a11y`, `plugin-architecture`) and absence of regressions.
 - Reviewer runs the affected flow in the real OpenCode TUI and checks `opencode.log` (`stage=setup` clean, no reconciler or render errors).
 

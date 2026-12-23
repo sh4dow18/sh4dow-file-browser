@@ -30,5 +30,5 @@ Local OpenCode TUI plugin: file explorer with preview, editing and external open
 
 - Branches from `develop`: `Type/<issue>-short-description`, types `Feature|Fix|Refactor|Docs`. Exempt: `main`, `develop`, `release/*`, `hotfix/*`.
 - Commit: `#<issue> <type>(<scope>): <desc>` in lowercase English; types `feat|fix|refactor|docs|style|test|chore`; scope mandatory.
-- PR: title equal to the branch name, base `develop`, body in English. Merges: `develop` 1 approval; `main`/`release/*` 2.
+- PR: title equal to the branch name, base `develop`, body in English. Merges: `develop` 1 approval; `main`/`release/*` 2, enforced by rulesets (admins bypass). GitHub never allows approving your own PR, admin or not: admins merge their own PRs, other contributors need approval from someone else (an admin if the author is not one).
 - `develop` is the default branch; `main` receives checkpoints from `develop`.
