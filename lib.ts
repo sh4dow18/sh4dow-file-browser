@@ -56,6 +56,29 @@ export const clipLines = (text: string, maxLines: number, maxCols: number) => {
 
 export const isBinaryText = (text: string) => text.includes("\0")
 
+export type TreeEntry = { name: string; dir: boolean }
+export type TreeRow = { path: string; name: string; depth: number; dir: boolean; guides: boolean[] }
+
+export const flattenTree = (
+  root: string,
+  dirs: Record<string, TreeEntry[]>,
+  expanded: ReadonlySet<string>,
+): TreeRow[] => {
+  const out: TreeRow[] = []
+  const walk = (dir: string, depth: number, parentGuides: boolean[]) => {
+    const entries = dirs[dir] ?? []
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i]
+      if (!entry) continue
+      const target = path.join(dir, entry.name)
+      out.push({ path: target, name: entry.name, depth, dir: entry.dir, guides: parentGuides })
+      if (entry.dir && expanded.has(target)) walk(target, depth + 1, [...parentGuides, i < entries.length - 1])
+    }
+  }
+  walk(root, 0, [])
+  return out
+}
+
 export const readHead = (filePath: string, limitBytes: number) => {
   const fd = openSync(filePath, "r")
   try {

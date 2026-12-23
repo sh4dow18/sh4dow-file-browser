@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText, readHead } from "../lib"
+import { clampIndex, clipLines, extOf, filetypeFor, flattenTree, isBinaryText, readHead } from "../lib"
 
 describe("extOf", () => {
   it("returns the lowercase extension", () => expect(extOf("Panel.TSX")).toBe("tsx"))
@@ -31,6 +31,44 @@ describe("clipLines", () => {
 describe("isBinaryText", () => {
   it("detects a null byte", () => expect(isBinaryText("a\0b")).toBe(true))
   it("accepts plain text", () => expect(isBinaryText("hola")).toBe(false))
+})
+
+describe("flattenTree", () => {
+  const entries = (...names: [string, boolean][]) => names.map(([name, dir]) => ({ name, dir }))
+
+  it("returns nothing for an empty root", () => {
+    expect(flattenTree("root", {}, new Set())).toEqual([])
+  })
+  it("lists files and unexpanded dirs at depth 0", () => {
+    const rows = flattenTree("root", { root: entries(["a.ts", false], ["dir", true]) }, new Set())
+    expect(rows).toEqual([
+      { path: path.join("root", "a.ts"), name: "a.ts", depth: 0, dir: false, guides: [] },
+      { path: path.join("root", "dir"), name: "dir", depth: 0, dir: true, guides: [] },
+    ])
+  })
+  it("walks expanded dirs with depth and continuation guides", () => {
+    const dir = path.join("root", "dir")
+    const rows = flattenTree(
+      "root",
+      { root: entries(["dir", true], ["z.ts", false]), [dir]: entries(["x.ts", false], ["y.ts", false]) },
+      new Set([dir]),
+    )
+    expect(rows.map((row) => [row.name, row.depth, row.guides])).toEqual([
+      ["dir", 0, []],
+      ["x.ts", 1, [true]],
+      ["y.ts", 1, [true]],
+      ["z.ts", 0, []],
+    ])
+  })
+  it("does not draw a guide under a last-child dir", () => {
+    const dir = path.join("root", "last")
+    const rows = flattenTree("root", { root: entries(["last", true]), [dir]: entries(["in.ts", false]) }, new Set([dir]))
+    expect(rows[1]?.guides).toEqual([false])
+  })
+  it("treats a missing dir listing as empty", () => {
+    const dir = path.join("root", "dir")
+    expect(flattenTree("root", { root: entries(["dir", true]) }, new Set([dir]))).toHaveLength(1)
+  })
 })
 
 describe("readHead", () => {

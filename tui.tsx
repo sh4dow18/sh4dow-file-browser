@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync, appendFileSync, statSync } fr
 import { spawn } from "node:child_process"
 import { homedir } from "node:os"
 import path from "node:path"
-import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText, readHead } from "./lib"
+import { clampIndex, clipLines, extOf, filetypeFor, flattenTree, isBinaryText, readHead, type TreeEntry, type TreeRow } from "./lib"
 import { MESSAGES, type ErrorKey, type Locale } from "./strings"
 
 const ROUTE = "sh4dow-file-browser"
@@ -51,8 +51,7 @@ const FOLDER_ICON = "\ue5ff"
 const FOLDER_OPEN_ICON = "\ue5fe"
 const FILE_ICON = "\uf15b"
 
-type Entry = { name: string; dir: boolean }
-type Row = { path: string; name: string; depth: number; dir: boolean; guides: boolean[] }
+type Row = TreeRow
 
 type ExtKind = "code" | "data" | "doc" | "external" | "image" | "photo" | "shell" | "video"
 type ExtSpec = { icon?: string; kind?: ExtKind }
@@ -335,7 +334,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   }
 
   const [expanded, setExpanded] = createSignal<Set<string>>(new Set())
-  const [dirs, setDirs] = createSignal<Record<string, Entry[]>>({})
+  const [dirs, setDirs] = createSignal<Record<string, TreeEntry[]>>({})
   const [index, setIndex] = createSignal(0)
   const [version, setVersion] = createSignal(0)
   const [editing, setEditing] = createSignal<{ path: string; text: string } | null>(null)
@@ -372,20 +371,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     }),
   )
 
-  const rows = createMemo(() => {
-    const out: Row[] = []
-    const walk = (dir: string, depth: number, parentGuides: boolean[]) => {
-      const entries = dirs()[dir] ?? []
-      for (let i = 0; i < entries.length; i++) {
-        const entry = entries[i]
-        const target = path.join(dir, entry.name)
-        out.push({ path: target, name: entry.name, depth, dir: entry.dir, guides: parentGuides })
-        if (entry.dir && expanded().has(target)) walk(target, depth + 1, [...parentGuides, i < entries.length - 1])
-      }
-    }
-    walk(root(), 0, [])
-    return out
-  })
+  const rows = createMemo(() => flattenTree(root(), dirs(), expanded()))
 
   createEffect(() => {
     const total = rows().length
