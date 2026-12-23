@@ -1,6 +1,6 @@
 ---
 name: issue-bug
-description: Use when asked to generate a GitHub issue for a bug in sh4dow-file-browser to output copyable Spanish markdown with only the project fields.
+description: Use when asked to generate a GitHub issue for a bug in sh4dow-file-browser to output copyable English markdown with only the project fields.
 license: MIT
 compatibility: opencode
 ---
@@ -13,31 +13,31 @@ This skill covers ONLY issue text generation for bugs. It does NOT change code, 
 
 - Input: the title only. Infer reasonable content + repo context; never invent foreign scope.
 - Output: ONLY a copyable markdown block, no intro/outro, with EXACTLY these fields in order:
-  `## Descripción`, `## Pasos para reproducir`, `## Comportamiento esperado`, `## Comportamiento actual`, `## Objetivo`, `## Reportado por`, `## Capturas`.
-- `Pasos para reproducir`: numbered list starting `1. Ir a '...'`.
-- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; mark only what is implied, default `General` when unsure.
-- `Reportado por`: leave unchecked unless indicated.
-- `Capturas`: `_Agregar evidencia_` when there are none.
-- All in Spanish, process level (what the user sees), no method names, no SQL, no file lists, no secrets/IPs.
+  `## Description`, `## Steps to reproduce`, `## Expected behavior`, `## Current behavior`, `## Objective`, `## Reported by`, `## Screenshots`.
+- `Steps to reproduce`: numbered list starting `1. Go to '...'`.
+- `Objective`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; mark only what is implied, default `General` when unsure.
+- `Reported by`: leave unchecked unless indicated.
+- `Screenshots`: `_Add evidence_` when there are none.
+- All in English, process level (what the user sees), no method names, no SQL, no file lists, no secrets/IPs.
 
 ## Format example
 
 ```md
-## Descripción
-El reproductor no reanuda en iOS tras bloquear pantalla.
+## Description
+The player does not resume on iOS after locking the screen.
 
-## Pasos para reproducir
-1. Ir a '/player/abc'
-2. Reproducir y bloquear pantalla
-3. Desbloquear
+## Steps to reproduce
+1. Go to '/player/abc'
+2. Play and lock the screen
+3. Unlock
 
-## Comportamiento esperado
-- [ ] La reproducción continúa o muestra retomar
+## Expected behavior
+- [ ] Playback continues or shows a resume option
 
-## Comportamiento actual
-Se congela en negro sin controles.
+## Current behavior
+It freezes on black without controls.
 
-## Objetivo
+## Objective
 - [x] File Explorer
 - [ ] Preview
 - [ ] Editor
@@ -47,16 +47,16 @@ Se congela en negro sin controles.
 - [ ] Theming/Icons
 - [ ] General
 
-## Reportado por
-_Por definir_
+## Reported by
+_To be defined_
 
-## Capturas
-_Agregar evidencia_
+## Screenshots
+_Add evidence_
 ```
 
 ## Verification
 
-- 7 exact sections, Spanish, no code/secrets.
+- 7 exact sections, English, no code/secrets.
 
 ## Out of scope
 

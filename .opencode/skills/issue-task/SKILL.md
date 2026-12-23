@@ -1,6 +1,6 @@
 ---
 name: issue-task
-description: Use when asked to generate a GitHub issue for a general task in sh4dow-file-browser to output copyable Spanish markdown with only the project fields.
+description: Use when asked to generate a GitHub issue for a general task in sh4dow-file-browser to output copyable English markdown with only the project fields.
 license: MIT
 compatibility: opencode
 ---
@@ -13,24 +13,24 @@ This skill covers ONLY issue text generation for tasks. It does NOT change code,
 
 - Input: the title only. Infer reasonable content + repo context; never invent foreign scope.
 - Output: ONLY a copyable markdown block, no intro/outro, with EXACTLY these fields in order:
-  `## Descripción`, `## Tareas`, `## Objetivo`, `## Reportado por`.
-- `Descripción`: ONE paragraph, no line breaks or lists.
-- `Tareas`: `- [ ] ...` checklist derived from the title.
-- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; mark only what is implied, default `General` when unsure.
-- All in Spanish, process level, no code/SQL/files/secrets.
+  `## Description`, `## Tasks`, `## Objective`, `## Reported by`.
+- `Description`: ONE paragraph, no line breaks or lists.
+- `Tasks`: `- [ ] ...` checklist derived from the title.
+- `Objective`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; mark only what is implied, default `General` when unsure.
+- All in English, process level, no code/SQL/files/secrets.
 
 ## Format example
 
 ```md
-## Descripción
-Centralizar los textos duplicados del panel en un módulo ES.
+## Description
+Centralize the duplicated panel texts in an ES module.
 
-## Tareas
-- [ ] Inventariar strings en home/widgets
-- [ ] Centralizar en módulo ES con keys Seccion_Elemento
-- [ ] Verificar build sin regresión visual
+## Tasks
+- [ ] Inventory strings in home/widgets
+- [ ] Centralize in the ES module with Section_Element keys
+- [ ] Verify the build without visual regression
 
-## Objetivo
+## Objective
 - [x] File Explorer
 - [ ] Preview
 - [ ] Editor
@@ -40,13 +40,13 @@ Centralizar los textos duplicados del panel en un módulo ES.
 - [ ] Theming/Icons
 - [ ] General
 
-## Reportado por
-_Por definir_
+## Reported by
+_To be defined_
 ```
 
 ## Verification
 
-- 4 exact sections, one-paragraph description, Spanish.
+- 4 exact sections, one-paragraph description, English.
 
 ## Out of scope
 

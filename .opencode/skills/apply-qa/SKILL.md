@@ -30,7 +30,7 @@ This skill covers ONLY exhaustive QA on the currently active branch of the plugi
 - Report only errors with: panel area, steps, behavior found, impact, expected behavior. Include exact UI messages, paths, log lines, terminal size, and theme.
 - At close of the single pass deliver in chat: load/log check, applied scope (observations recheck or full review), verified items one by one, numbered findings, and non-verifiable limits. Then provide the exact copyable PR comment text.
 - If findings exist, do not announce them or request changes mid-pass; report at close and wait for the user to confirm or add manual checks.
-- PR observations only in project format: one general comment `# Observaciones (DD de Mes del YYYY HH:MMam/pm)`, then `## Ubicación / Sección` and `### Categoría`, one bullet per observation with the 3 elements. No free text.
+- PR observations only in project format: one general comment `# Observations (DD Month YYYY HH:MMam/pm)`, then `## Location / Section` and `### Category`, one bullet per observation with the 3 elements. No free text.
 - If there are observations, request changes (`REQUEST_CHANGES`), never approve.
 - Never approve directly. Even with no observations, ask the user for authorization to approve.
 - Publish the comment and review only with explicit user OK; never auto-publish.
