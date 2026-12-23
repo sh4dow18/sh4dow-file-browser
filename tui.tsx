@@ -1,12 +1,18 @@
 /** @jsxImportSource @opentui/solid */
 
-import { spawn } from "node:child_process"
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
-import path from "node:path"
 import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
 import { type ScrollBoxRenderable, TextAttributes, type TextareaRenderable } from "@opentui/core"
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, Show } from "solid-js"
+import {
+  listEntries,
+  loadPreview,
+  openPath,
+  type PreviewSource,
+  readGitignore,
+  readTextLimited,
+  saveText,
+} from "./files"
 import {
   EXTERNAL_EXTS,
   EXTS,
@@ -19,20 +25,29 @@ import {
   VIDEO_EXTS,
 } from "./filetypes"
 import {
+  baseName,
   clampIndex,
   clipLines,
   extOf,
   filetypeFor,
   flattenTree,
   isBinaryText,
-  parseGitignore,
-  readHead,
+  parentOf,
   type TreeEntry,
   type TreeRow,
 } from "./lib"
 import { handleAsync, logError } from "./logging"
-import { type ErrorKey, type Locale, MESSAGES } from "./strings"
-import { createSyntaxStyle, PANE_BG, scrollProps } from "./syntax"
+import { type ErrorKey, type Locale, MESSAGES, type Messages } from "./strings"
+import { createSyntaxStyle, scrollProps, solidBg } from "./syntax"
+
+type Row = TreeRow
+
+interface Controller {
+  enabled: () => boolean
+  keys: () => KeymapCommand[]
+}
+
+type Status = { key: ErrorKey | "saved"; tone: "error" | "success" }
 
 const ROUTE = "sh4dow-file-browser"
 
@@ -62,17 +77,10 @@ const PREVIEW_CACHE_MAX = 200
 const EDIT_LIMIT_BYTES = 2 * 1024 * 1024
 const SCROLL_STEP = 4
 
-type Row = TreeRow
-type PreviewSource = { mtime: number; text: string; truncated: boolean }
-
-interface Controller {
-  enabled: () => boolean
-  keys: () => KeymapCommand[]
-}
-
 const [controller, setController] = createSignal<Controller>()
 const [language, setLanguage] = createSignal<Locale>("en")
-const t = () => MESSAGES[language()]
+const tr = (): Messages => MESSAGES[language()]
+const formatCount = (value: number): string => new Intl.NumberFormat(language()).format(value)
 let dismissedSession: string | undefined
 
 function TypeIcon(props: { path: string; color: string }) {
@@ -95,9 +103,21 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     }
   })
 
-  const [status, setStatus] = createSignal<ErrorKey>()
-  const reportError = (key: ErrorKey) => setStatus(key)
-  const clearStatus = () => setStatus(undefined)
+  const [status, setStatus] = createSignal<Status>()
+  const reportError = (key: ErrorKey): void => {
+    setStatus({
+      key,
+      tone: "error",
+    })
+  }
+  const reportSaved = (): void => {
+    setStatus({
+      key: "saved",
+      tone: "success",
+    })
+  }
+  const clearStatus = (): void => setStatus(undefined)
+  const statusText = (value: Status): string => (value.key === "saved" ? tr().status.saved : tr().errors[value.key])
 
   const session = () => context.data.session.get(props.panel.sessionID)
   const location = () => session()?.location ?? context.data.location.default()
@@ -108,7 +128,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   })
   const filesOpen = () => layout.open
 
-  const [storedLanguage, updateLanguage] = context.storage.memory<{ locale: Locale }>("language", {
+  const [storedLanguage, updateLanguage] = context.storage.store<{ locale: Locale }>("language", {
     initial: { locale: "en" },
   })
   createEffect(
@@ -118,21 +138,22 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     ),
   )
 
-  const toggleLanguage = () => {
+  const toggleLanguage = (): void => {
     const next: Locale = language() === "en" ? "es" : "en"
-    if (
-      !handleAsync(
-        () =>
-          updateLanguage((draft) => {
-            draft.locale = next
-          }),
-        "Language.toggle",
-      ).ok
-    ) {
-      reportError("Language.toggle")
-      return
-    }
-    clearStatus()
+    const result = handleAsync(
+      () =>
+        updateLanguage((draft) => {
+          draft.locale = next
+        }),
+      "Language.toggle",
+    )
+    void result.then((saved) => {
+      if (saved.ok) {
+        clearStatus()
+      } else {
+        reportError("Language.toggle")
+      }
+    })
   }
 
   const [expanded, setExpanded] = createSignal<Set<string>>(new Set())
@@ -148,17 +169,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   let listScroll: ScrollBoxRenderable | undefined
   let previewScroll: ScrollBoxRenderable | undefined
 
-  const loadDir = (dir: string) => {
-    if (dirs()[dir]) return
+  const loadDir = (dir: string): void => {
+    if (dirs()[dir]) {
+      return
+    }
     const ignored = new Set([...IGNORED, ...gitignored()])
-    const result = handleAsync(
-      () =>
-        readdirSync(dir, { withFileTypes: true })
-          .filter((entry) => !ignored.has(entry.name))
-          .map((entry) => ({ name: entry.name, dir: entry.isDirectory() }))
-          .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)),
-      "Tree.walk",
-    )
+    const result = listEntries(dir, ignored)
     if (!result.ok) {
       reportError("Tree.walk")
       return
@@ -171,9 +187,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
       setDirs({})
       setExpanded(new Set<string>())
       setIndex(0)
-      const gitignore = path.join(dir, ".gitignore")
-      const text = existsSync(gitignore) ? handleAsync(() => readFileSync(gitignore, "utf8"), "Tree.walk") : undefined
-      setGitignored(text?.ok ? parseGitignore(text.value) : new Set<string>())
+      setGitignored(readGitignore(dir))
       loadDir(dir)
     }),
   )
@@ -182,7 +196,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   createEffect(() => {
     const total = rows().length
-    if (total) setIndex((current) => clampIndex(current, total))
+    if (total) {
+      setIndex((current) => clampIndex(current, total))
+    }
   })
 
   const selected = () => rows()[clampIndex(index(), rows().length)]
@@ -205,30 +221,44 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const preview = createMemo(() => {
     const row = selected()
-    if (!row) return { text: "", note: t().preview.noFiles, binary: false }
-    if (row.dir) return { text: "", note: "", binary: false }
-    if (isImage(row)) return { text: "", note: t().preview.image, binary: true }
-    if (isVideo(row)) return { text: "", note: t().preview.video, binary: true }
-    if (isExternal(row)) return { text: "", note: extOf(row.name), binary: true }
-    const stat = handleAsync(() => statSync(row.path).mtimeMs, "Preview.load")
-    if (!stat.ok) return { text: "", note: t().errors["Preview.load"], binary: false }
+    if (!row) {
+      return { text: "", note: tr().preview.noFiles, binary: false }
+    }
+    if (row.dir) {
+      return { text: "", note: "", binary: false }
+    }
+    if (isImage(row)) {
+      return { text: "", note: tr().preview.image, binary: true }
+    }
+    if (isVideo(row)) {
+      return { text: "", note: tr().preview.video, binary: true }
+    }
+    if (isExternal(row)) {
+      return { text: "", note: extOf(row.name), binary: true }
+    }
+    const loaded = loadPreview(row.path, PREVIEW_BYTES)
+    if (!loaded.ok) {
+      return { text: "", note: tr().errors["Preview.load"], binary: false }
+    }
     let source = previewCache.get(row.path)
-    if (!source || source.mtime !== stat.value) {
-      const result = handleAsync(() => readHead(row.path, PREVIEW_BYTES), "Preview.load")
-      if (!result.ok) return { text: "", note: t().errors["Preview.load"], binary: false }
-      source = { mtime: stat.value, ...result.value }
-      if (previewCache.size > PREVIEW_CACHE_MAX) previewCache.clear()
+    if (!source || source.mtime !== loaded.value.mtime) {
+      source = loaded.value
+      if (previewCache.size > PREVIEW_CACHE_MAX) {
+        previewCache.clear()
+      }
       previewCache.set(row.path, source)
     }
-    if (isBinaryText(source.text)) return { text: "", note: t().preview.binary, binary: true }
+    if (isBinaryText(source.text)) {
+      return { text: "", note: tr().preview.binary, binary: true }
+    }
     const clipped = clipLines(source.text, PREVIEW_LINES, PREVIEW_COLS)
     return {
       text: clipped.text,
       note: source.truncated
-        ? t().preview.partial
+        ? tr().preview.partial
         : clipped.total > PREVIEW_LINES
-          ? t().preview.firstLines(PREVIEW_LINES, clipped.total)
-          : t().preview.lines(clipped.total),
+          ? tr().preview.firstLines(formatCount(PREVIEW_LINES), formatCount(clipped.total))
+          : tr().preview.lines(formatCount(clipped.total)),
       binary: false,
     }
   })
@@ -254,18 +284,25 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const move = (delta: number) => {
     const total = rows().length
-    if (!total) return
+    if (!total) {
+      return
+    }
     setIndex((current) => Math.max(0, Math.min(total - 1, current + delta)))
   }
 
   const activate = () => {
     const row = selected()
-    if (!row) return
+    if (!row) {
+      return
+    }
     if (row.dir) {
       setExpanded((prev) => {
         const next = new Set(prev)
-        if (next.has(row.path)) next.delete(row.path)
-        else next.add(row.path)
+        if (next.has(row.path)) {
+          next.delete(row.path)
+        } else {
+          next.add(row.path)
+        }
         return next
       })
       loadDir(row.path)
@@ -274,7 +311,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const collapse = () => {
     const row = selected()
-    if (!row) return
+    if (!row) {
+      return
+    }
     if (row.dir && expanded().has(row.path)) {
       setExpanded((prev) => {
         const next = new Set(prev)
@@ -283,10 +322,14 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
       })
       return
     }
-    const parent = path.dirname(row.path)
-    if (parent === root()) return
+    const parent = parentOf(row.path)
+    if (parent === root()) {
+      return
+    }
     const target = rows().findIndex((item) => item.path === parent)
-    if (target >= 0) setIndex(target)
+    if (target >= 0) {
+      setIndex(target)
+    }
   }
 
   const toggleFiles = () => {
@@ -304,7 +347,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
       return
     }
     props.panel.focus()
-    if (opening) loadDir(root())
+    if (opening) {
+      loadDir(root())
+    }
   }
 
   const refresh = () => {
@@ -313,37 +358,41 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     loadDir(root())
   }
 
-  const startEdit = () => {
+  const startEdit = (): void => {
     const row = selected()
-    if (!row || row.dir || isImage(row)) return
-    const size = handleAsync(() => statSync(row.path).size, "File.read")
-    if (!size.ok) {
-      reportError("File.read")
+    if (!row || row.dir || isImage(row)) {
       return
     }
-    if (size.value > EDIT_LIMIT_BYTES) {
-      reportError("File.tooLarge")
-      return
-    }
-    const result = handleAsync(() => readFileSync(row.path, "utf8"), "File.read")
+    const result = readTextLimited(row.path, EDIT_LIMIT_BYTES)
     if (!result.ok) {
       reportError("File.read")
       return
     }
-    if (isBinaryText(result.value)) return
-    setEditing({ path: row.path, text: result.value })
+    if (result.value.tooLarge) {
+      reportError("File.tooLarge")
+      return
+    }
+    if (isBinaryText(result.value.text)) {
+      return
+    }
+    setEditing({
+      path: row.path,
+      text: result.value.text,
+    })
   }
 
   const saveEdit = () => {
     const file = editing()
-    if (!file || !editor) return
+    if (!file || !editor) {
+      return
+    }
     const text = editor.plainText
-    const result = handleAsync(() => writeFileSync(file.path, text), "File.save")
+    const result = saveText(file.path, text)
     if (!result.ok) {
       reportError("File.save")
       return
     }
-    clearStatus()
+    reportSaved()
     setEditing(null)
     props.panel.focus()
   }
@@ -353,24 +402,15 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     props.panel.focus()
   }
 
-  const openExternally = () => {
+  const openExternally = (): void => {
     const row = selected()
-    if (!row || row.dir) return
-    const result = handleAsync(() => {
-      const options = { detached: true, stdio: "ignore" as const }
-      const child =
-        process.platform === "win32"
-          ? spawn("explorer", [row.path], options)
-          : process.platform === "darwin"
-            ? spawn("open", [row.path], options)
-            : spawn("xdg-open", [row.path], options)
-      child.on("error", (error) => {
-        logError("error", "External.open", error)
-        reportError("External.open")
-      })
-      child.unref()
-    }, "External.open")
-    if (!result.ok) reportError("External.open")
+    if (!row || row.dir) {
+      return
+    }
+    const result = openPath(row.path, () => reportError("External.open"))
+    if (!result.ok) {
+      reportError("External.open")
+    }
   }
 
   const close = () => {
@@ -379,93 +419,101 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   }
 
   const hint = createMemo(() => {
-    if (editing()) return t().hint.save
+    if (editing()) {
+      return tr().hint.save
+    }
     const base = canEdit()
-      ? t().hint.edit
+      ? tr().hint.edit
       : selectedVideo()
-        ? t().hint.openVideo
+        ? tr().hint.openVideo
         : selectedExternal()
-          ? t().hint.openFile
+          ? tr().hint.openFile
           : selectedImage()
-            ? t().hint.openImage
+            ? tr().hint.openImage
             : ""
-    const markdown = isMarkdown(selected()) ? (markdownMode() ? t().hint.markdownCode : t().hint.markdownPreview) : ""
+    const markdown = isMarkdown(selected()) ? (markdownMode() ? tr().hint.markdownCode : tr().hint.markdownPreview) : ""
     return [base, markdown].filter(Boolean).join(" · ")
   })
 
-  const showHelp = () => {
+  const showHelp = async (): Promise<void> => {
     const lines = commands()
       .filter((command) => command.bind)
       .map((command) => `${String(command.bind).padEnd(14)}${command.title ?? ""}`)
-    return context.ui.dialog.alert({ title: t().help.title, message: lines.join("\n") })
+    const result = await handleAsync(
+      () =>
+        context.ui.dialog.alert({
+          title: tr().help.title,
+          message: lines.join("\n"),
+        }),
+      "Dialog.alert",
+    )
+    if (!result.ok) {
+      reportError("default")
+    }
+    props.panel.focus()
   }
 
+  const cmd = (
+    id: string,
+    title: string,
+    bind: string,
+    run: () => void | Promise<void>,
+    enabled?: () => boolean,
+  ): KeymapCommand => ({
+    id: `${ROUTE}.${id}`,
+    title,
+    bind,
+    run,
+    enabled,
+  })
+
+  const scrollDelta = (x: number, y: number): { x: number; y: number } => ({
+    x,
+    y,
+  })
+
   const commands = createMemo<KeymapCommand[]>(() => [
-    { id: "sh4dow-file-browser.down", title: t().commands.down, bind: "down,j", run: () => move(1) },
-    { id: "sh4dow-file-browser.up", title: t().commands.up, bind: "up,k", run: () => move(-1) },
-    { id: "sh4dow-file-browser.enter", title: t().commands.enter, bind: "enter,right,l", run: activate },
-    { id: "sh4dow-file-browser.left", title: t().commands.left, bind: "left,h", run: collapse },
-    {
-      id: "sh4dow-file-browser.scroll-x-left",
-      title: t().commands.scrollLeft,
-      bind: "shift+left",
-      run: () => listScroll?.scrollBy({ x: -SCROLL_STEP, y: 0 }),
-    },
-    {
-      id: "sh4dow-file-browser.scroll-x-right",
-      title: t().commands.scrollRight,
-      bind: "shift+right",
-      run: () => listScroll?.scrollBy({ x: SCROLL_STEP, y: 0 }),
-    },
-    {
-      id: "sh4dow-file-browser.preview-left",
-      title: t().commands.previewLeft,
-      bind: "alt+left",
-      run: () => previewScroll?.scrollBy({ x: -SCROLL_STEP, y: 0 }),
-    },
-    {
-      id: "sh4dow-file-browser.preview-right",
-      title: t().commands.previewRight,
-      bind: "alt+right",
-      run: () => previewScroll?.scrollBy({ x: SCROLL_STEP, y: 0 }),
-    },
-    {
-      id: "sh4dow-file-browser.preview-up",
-      title: t().commands.previewUp,
-      bind: "alt+up",
-      run: () => previewScroll?.scrollBy({ x: 0, y: -1 }),
-    },
-    {
-      id: "sh4dow-file-browser.preview-down",
-      title: t().commands.previewDown,
-      bind: "alt+down",
-      run: () => previewScroll?.scrollBy({ x: 0, y: 1 }),
-    },
-    { id: "sh4dow-file-browser.edit", title: t().commands.edit, bind: "e", enabled: canEdit, run: startEdit },
-    {
-      id: "sh4dow-file-browser.markdown",
-      title: t().commands.markdown,
-      bind: "m",
-      enabled: () => isMarkdown(selected()),
-      run: () => setMarkdownPreview((value) => !value),
-    },
-    {
-      id: "sh4dow-file-browser.open-external",
-      title: t().commands.openExternal,
-      bind: "o",
-      enabled: () => selectedImage() || selectedVideo() || selectedExternal(),
-      run: openExternally,
-    },
-    { id: "sh4dow-file-browser.files", title: t().commands.files, bind: "f", run: toggleFiles },
-    { id: "sh4dow-file-browser.language", title: t().commands.language, bind: "t", run: toggleLanguage },
-    { id: "sh4dow-file-browser.help", title: t().commands.help, bind: "?", run: showHelp },
-    { id: "sh4dow-file-browser.refresh", title: t().commands.refresh, bind: "r", run: refresh },
-    { id: "sh4dow-file-browser.close", title: t().commands.close, bind: "q", run: close },
+    cmd("down", tr().commands.down, "down,j", () => move(1)),
+    cmd("up", tr().commands.up, "up,k", () => move(-1)),
+    cmd("enter", tr().commands.enter, "enter,right,l", activate),
+    cmd("left", tr().commands.left, "left,h", collapse),
+    cmd("scroll-x-left", tr().commands.scrollLeft, "shift+left", () =>
+      listScroll?.scrollBy(scrollDelta(-SCROLL_STEP, 0)),
+    ),
+    cmd("scroll-x-right", tr().commands.scrollRight, "shift+right", () =>
+      listScroll?.scrollBy(scrollDelta(SCROLL_STEP, 0)),
+    ),
+    cmd("preview-left", tr().commands.previewLeft, "alt+left", () =>
+      previewScroll?.scrollBy(scrollDelta(-SCROLL_STEP, 0)),
+    ),
+    cmd("preview-right", tr().commands.previewRight, "alt+right", () =>
+      previewScroll?.scrollBy(scrollDelta(SCROLL_STEP, 0)),
+    ),
+    cmd("preview-up", tr().commands.previewUp, "alt+up", () => previewScroll?.scrollBy(scrollDelta(0, -1))),
+    cmd("preview-down", tr().commands.previewDown, "alt+down", () => previewScroll?.scrollBy(scrollDelta(0, 1))),
+    cmd("edit", tr().commands.edit, "e", startEdit, canEdit),
+    cmd(
+      "markdown",
+      tr().commands.markdown,
+      "m",
+      () => {
+        setMarkdownPreview((value) => !value)
+      },
+      () => isMarkdown(selected()),
+    ),
+    cmd("open-external", tr().commands.openExternal, "o", openExternally, () =>
+      Boolean(selectedImage() || selectedVideo() || selectedExternal()),
+    ),
+    cmd("files", tr().commands.files, "f", toggleFiles),
+    cmd("language", tr().commands.language, "t", toggleLanguage),
+    cmd("help", tr().commands.help, "?", showHelp),
+    cmd("refresh", tr().commands.refresh, "r", refresh),
+    cmd("close", tr().commands.close, "q", close),
   ])
 
   const editCommands = createMemo<KeymapCommand[]>(() => [
-    { id: "sh4dow-file-browser.save", title: t().commands.save, bind: "ctrl+s", run: saveEdit },
-    { id: "sh4dow-file-browser.cancel", title: t().commands.cancel, bind: "escape", run: cancelEdit },
+    cmd("save", tr().commands.save, "ctrl+s", saveEdit),
+    cmd("cancel", tr().commands.cancel, "escape", cancelEdit),
   ])
 
   const instance: Controller = {
@@ -474,16 +522,22 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   }
   createEffect(() => setController(instance))
   onCleanup(() => {
-    if (controller() === instance) setController(undefined)
+    if (controller() === instance) {
+      setController(undefined)
+    }
   })
 
   createEffect(() => {
     const current = index()
     const scroll = listScroll
-    if (!scroll) return
-    if (current < scroll.scrollTop) scroll.scrollTo(current)
-    else if (current + 1 > scroll.scrollTop + scroll.viewport.height)
+    if (!scroll) {
+      return
+    }
+    if (current < scroll.scrollTop) {
+      scroll.scrollTo(current)
+    } else if (current + 1 > scroll.scrollTop + scroll.viewport.height) {
       scroll.scrollTo(current + 1 - scroll.viewport.height)
+    }
   })
 
   createEffect(() => {
@@ -501,13 +555,13 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     >
       <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2} flexDirection="row" gap={1}>
         <text fg={theme.text.base} attributes={TextAttributes.BOLD} wrapMode="none">
-          {t().session}
+          {tr().session}
         </text>
         <text fg={theme.text.muted} wrapMode="none" truncate flexGrow={1}>
           {session()?.title ?? props.panel.sessionID}
         </text>
         <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
-          {filesOpen() ? t().closeProject : t().openProject} {t().closePanel} {t().language}
+          {filesOpen() ? tr().closeProject : tr().openProject} {tr().closePanel} {tr().language}
         </text>
       </box>
 
@@ -521,11 +575,13 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
         flexDirection="row"
         gap={1}
         onMouseUp={() => {
-          if (!editing()) toggleFiles()
+          if (!editing()) {
+            toggleFiles()
+          }
         }}
       >
         <text fg={theme.text.action.primary.selected} wrapMode="none">
-          {filesOpen() ? FOLDER_OPEN_ICON : FOLDER_ICON} {path.basename(root()) || root()}
+          {filesOpen() ? FOLDER_OPEN_ICON : FOLDER_ICON} {baseName(root()) || root()}
         </text>
         <text fg={theme.text.muted} wrapMode="none" flexGrow={1} />
         <text fg={theme.text.muted} wrapMode="none">
@@ -534,10 +590,14 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
       </box>
 
       <Show when={status()}>
-        {(key) => (
+        {(value) => (
           <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2}>
-            <text fg={theme.text.feedback.error.base} wrapMode="none" truncate>
-              {t().errors[key()]}
+            <text
+              fg={value().tone === "error" ? theme.text.feedback.error.base : theme.text.feedback.success.base}
+              wrapMode="none"
+              truncate
+            >
+              {statusText(value())}
             </text>
           </box>
         )}
@@ -567,10 +627,14 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                   minWidth="100%"
                   backgroundColor={position === index() ? theme.text.action.primary.selected : undefined}
                   onMouseUp={() => {
-                    if (editing()) return
+                    if (editing()) {
+                      return
+                    }
                     setIndex(position)
                     props.panel.focus()
-                    if (row().dir) activate()
+                    if (row().dir) {
+                      activate()
+                    }
                   }}
                 >
                   {(() => {
@@ -580,16 +644,18 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                       <>
                         <Index each={row().guides}>
                           {(continues) => (
-                            <text fg={active() ? "black" : theme.text.muted} wrapMode="none" flexShrink={0}>
+                            <text fg={active() ? solidBg(theme) : theme.text.muted} wrapMode="none" flexShrink={0}>
                               {continues() ? "│ " : "  "}
                             </text>
                           )}
                         </Index>
-                        <text fg={active() ? "black" : icon().color} wrapMode="none" flexShrink={0}>
+                        <text fg={active() ? solidBg(theme) : icon().color} wrapMode="none" flexShrink={0}>
                           {icon().glyph}{" "}
                         </text>
                         <text
-                          fg={active() ? "black" : row().dir ? theme.text.action.secondary.base : theme.text.base}
+                          fg={
+                            active() ? solidBg(theme) : row().dir ? theme.text.action.secondary.base : theme.text.base
+                          }
                           attributes={active() ? TextAttributes.BOLD : undefined}
                           wrapMode="none"
                         >
@@ -613,7 +679,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
               paddingLeft={3}
               paddingRight={3}
               paddingTop={1}
-              backgroundColor={PANE_BG}
+              backgroundColor={solidBg(theme)}
             >
               <Show when={!editing()}>
                 <box height={1} flexShrink={0} paddingLeft={1} paddingRight={1} flexDirection="row" gap={1}>
@@ -639,10 +705,10 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                   >
                     <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
                     <text fg={theme.text.muted}>
-                      {selectedVideo() ? t().preview.cannotViewAudio : t().preview.cannotView}
+                      {selectedVideo() ? tr().preview.cannotViewAudio : tr().preview.cannotView}
                     </text>
                     <text fg={theme.text.action.primary.selected} onMouseUp={openExternally}>
-                      {t().preview.openExternal}
+                      {tr().preview.openExternal}
                     </text>
                   </box>
                 </Show>
@@ -656,7 +722,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                     gap={1}
                   >
                     <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
-                    <text fg={theme.text.muted}>{t().preview.binaryFile}</text>
+                    <text fg={theme.text.muted}>{tr().preview.binaryFile}</text>
                   </box>
                 </Show>
                 <Show when={!selectedImage() && !preview().binary}>
@@ -698,8 +764,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                     initialValue={file.text}
                     flexGrow={1}
                     minHeight={0}
-                    backgroundColor={PANE_BG}
-                    focusedBackgroundColor={PANE_BG}
+                    backgroundColor={solidBg(theme)}
+                    focusedBackgroundColor={solidBg(theme)}
                     textColor={theme.text.base}
                     focusedTextColor={theme.text.base}
                   />
@@ -732,7 +798,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                 }
                 wrapMode="none"
               >
-                ●
+                {server.status.status === "connected" ? tr().mcp.connected : tr().mcp.error}
               </text>
               <text fg={theme.text.muted} wrapMode="none">
                 {server.name}
@@ -762,16 +828,19 @@ export default Plugin.define({
       commands: [
         {
           id: "sh4dow-file-browser.open",
-          title: t().commands.open,
-          group: t().session,
+          title: tr().commands.open,
+          group: tr().session,
           palette: true,
-          suggested: () => !context.ui.panel.current(),
+          enabled: () => !context.ui.panel.current(),
           bind: "<leader>s",
           run() {
             dismissedSession = undefined
             const result = handleAsync(() => context.ui.panel.open(ROUTE), "Session.open")
             if (!result.ok || !result.value) {
-              context.ui.toast.show({ message: t().errors["Session.open"], variant: "error" })
+              context.ui.toast.show({
+                message: tr().errors["Session.open"],
+                variant: "error",
+              })
             }
           },
         },
@@ -781,26 +850,36 @@ export default Plugin.define({
     let retryTimer: ReturnType<typeof setTimeout> | undefined
 
     const clearRetry = () => {
-      if (retryTimer) clearTimeout(retryTimer)
+      if (retryTimer) {
+        clearTimeout(retryTimer)
+      }
       retryTimer = undefined
     }
 
     const requestOpen = (sessionID: string) => {
-      if (sessionID === dismissedSession) return
+      if (sessionID === dismissedSession) {
+        return
+      }
       clearRetry()
       const attempt = (count: number) => {
         const route = context.ui.router.current()
         if (route.type === "session" && route.sessionID === sessionID) {
           const result = handleAsync(() => context.ui.panel.open(ROUTE), "Session.open")
-          if (result.ok && result.value) return
+          if (result.ok && result.value) {
+            return
+          }
         }
-        if (count < OPEN_MAX_ATTEMPTS) retryTimer = setTimeout(() => attempt(count + 1), OPEN_RETRY_MS)
+        if (count < OPEN_MAX_ATTEMPTS) {
+          retryTimer = setTimeout(() => attempt(count + 1), OPEN_RETRY_MS)
+        }
       }
       attempt(0)
     }
 
     const initialRoute = context.ui.router.current()
-    if (initialRoute.type === "session") requestOpen(initialRoute.sessionID)
+    if (initialRoute.type === "session") {
+      requestOpen(initialRoute.sessionID)
+    }
 
     const offViewed = context.data.on("session.viewed", (event) => {
       requestOpen(event.data.sessionID)

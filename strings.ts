@@ -21,8 +21,8 @@ const en = {
     video: "video",
     binary: "binary",
     partial: "partial view",
-    firstLines: (shown: number, total: number) => `first ${shown} of ${total} lines`,
-    lines: (total: number) => `${total} lines`,
+    firstLines: (shown: string, total: string) => `first ${shown} of ${total} lines`,
+    lines: (total: string) => `${total} lines`,
     openExternal: "Open with system app",
     cannotView: "Can't be displayed here.",
     cannotViewAudio: "Can't be displayed here with audio.",
@@ -42,6 +42,13 @@ const en = {
   },
   help: {
     title: "Keyboard shortcuts",
+  },
+  mcp: {
+    connected: "connected",
+    error: "error",
+  },
+  status: {
+    saved: "Saved",
   },
   commands: {
     down: "Next file",
@@ -98,8 +105,8 @@ const es: Messages = {
     video: "video",
     binary: "binario",
     partial: "vista parcial",
-    firstLines: (shown: number, total: number) => `primeras ${shown} de ${total} líneas`,
-    lines: (total: number) => `${total} líneas`,
+    firstLines: (shown: string, total: string) => `primeras ${shown} de ${total} líneas`,
+    lines: (total: string) => `${total} líneas`,
     openExternal: "Abrir con la app del sistema",
     cannotView: "No se puede visualizar aquí.",
     cannotViewAudio: "No se puede visualizar aquí con audio.",
@@ -119,6 +126,13 @@ const es: Messages = {
   },
   help: {
     title: "Atajos de teclado",
+  },
+  mcp: {
+    connected: "conectado",
+    error: "error",
+  },
+  status: {
+    saved: "Guardado",
   },
   commands: {
     down: "Siguiente archivo",

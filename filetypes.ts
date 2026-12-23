@@ -99,23 +99,31 @@ export const VIDEO_EXTS = extsOfKind("video")
 export const EXTERNAL_EXTS = extsOfKind("external")
 export const MARKDOWN_EXTS = extsOfKind("doc")
 
-export const iconFor = (row: TreeRow, open: boolean, theme: Plugin.Context["theme"]) => {
-  if (row.dir) return { glyph: open ? FOLDER_OPEN_ICON : FOLDER_ICON, color: theme.text.action.secondary.base }
+export const iconFor = (
+  row: TreeRow,
+  open: boolean,
+  theme: Plugin.Context["theme"],
+): { glyph: string; color: string } => {
+  if (row.dir) {
+    return {
+      glyph: open ? FOLDER_OPEN_ICON : FOLDER_ICON,
+      color: theme.text.action.secondary.base,
+    }
+  }
   const spec = EXTS[extOf(row.name)]
-  const glyph = spec?.icon ?? FILE_ICON
-  switch (spec?.kind) {
-    case "doc":
-      return { glyph, color: theme.markdown.link }
-    case "code":
-      return { glyph, color: theme.syntax.function }
-    case "data":
-      return { glyph, color: theme.syntax.number }
-    case "shell":
-      return { glyph, color: theme.syntax.string }
-    case "image":
-    case "photo":
-      return { glyph, color: theme.syntax.type }
-    default:
-      return { glyph, color: theme.text.muted }
+  const colorByKind: Record<ExtKind, string> = {
+    code: theme.syntax.function,
+    data: theme.syntax.number,
+    doc: theme.markdown.link,
+    external: theme.text.muted,
+    image: theme.syntax.type,
+    photo: theme.syntax.type,
+    shell: theme.syntax.string,
+    video: theme.text.muted,
+  }
+  const kind = spec?.kind
+  return {
+    glyph: spec?.icon ?? FILE_ICON,
+    color: kind ? colorByKind[kind] : theme.text.muted,
   }
 }

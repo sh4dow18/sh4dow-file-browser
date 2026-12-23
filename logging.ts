@@ -23,9 +23,21 @@ export const logError = (level: "error" | "warn" | "info", actionName: string, e
   }
 }
 
-export const handleAsync = <T>(fn: () => T, actionName: string): Result<T> => {
+export function handleAsync<T>(fn: () => Promise<T>, actionName: string): Promise<Result<T>>
+export function handleAsync<T>(fn: () => T, actionName: string): Result<T>
+export function handleAsync<T>(fn: () => T | Promise<T>, actionName: string): Result<T> | Promise<Result<T>> {
   try {
-    return { ok: true, value: fn() }
+    const value = fn()
+    if (value instanceof Promise) {
+      return value.then(
+        (resolved): Result<T> => ({ ok: true, value: resolved }),
+        (error: unknown): Result<T> => {
+          logError("error", actionName, error)
+          return { ok: false }
+        },
+      )
+    }
+    return { ok: true, value }
   } catch (error) {
     logError("error", actionName, error)
     return { ok: false }

@@ -4,19 +4,31 @@ import { type NativeResourceOwner, SyntaxStyle, type ThemeTokenStyle } from "@op
 // Contrast background for panel areas: the theme may be transparent.
 export const PANE_BG = "black"
 
+export const solidBg = (theme: Plugin.Context["theme"]): string =>
+  theme.background.base === "transparent" ? PANE_BG : theme.background.base
+
 export const scrollProps = (theme: Plugin.Context["theme"], content: Record<string, unknown> = {}) => ({
-  wrapperOptions: { backgroundColor: PANE_BG },
-  viewportOptions: { backgroundColor: PANE_BG },
-  contentOptions: { backgroundColor: PANE_BG, ...content },
+  wrapperOptions: { backgroundColor: solidBg(theme) },
+  viewportOptions: { backgroundColor: solidBg(theme) },
+  contentOptions: {
+    backgroundColor: solidBg(theme),
+    ...content,
+  },
   horizontalScrollbarOptions: {
     showArrows: false,
     height: 1,
-    trackOptions: { backgroundColor: PANE_BG, foregroundColor: theme.text.action.primary.selected },
+    trackOptions: {
+      backgroundColor: solidBg(theme),
+      foregroundColor: theme.text.action.primary.selected,
+    },
   },
   verticalScrollbarOptions: {
     showArrows: false,
     width: 1,
-    trackOptions: { backgroundColor: PANE_BG, foregroundColor: theme.text.action.primary.selected },
+    trackOptions: {
+      backgroundColor: solidBg(theme),
+      foregroundColor: theme.text.action.primary.selected,
+    },
   },
 })
 
@@ -27,7 +39,10 @@ export const createSyntaxStyle = (theme: Plugin.Context["theme"], owner: NativeR
     extra: Omit<ThemeTokenStyle["style"], "foreground" | "background"> = {},
   ): ThemeTokenStyle => ({
     scope,
-    style: { foreground, ...extra },
+    style: {
+      foreground,
+      ...extra,
+    },
   })
   const syntax = theme.syntax
   const markdown = theme.markdown
