@@ -8,6 +8,7 @@ import { spawn } from "node:child_process"
 import { homedir } from "node:os"
 import path from "node:path"
 import { clampIndex, clipLines, extOf, filetypeFor, isBinaryText, readHead } from "./lib"
+import { MESSAGES, type ErrorKey, type Locale } from "./strings"
 
 const ROUTE = "sh4dow-file-browser"
 
@@ -43,7 +44,7 @@ const PREVIEW_BYTES = 256 * 1024
 const EDIT_LIMIT_BYTES = 2 * 1024 * 1024
 const SCROLL_STEP = 4
 
-// Fondo de contraste de las áreas del panel: el tema puede ser transparente.
+// Contrast background for panel areas: the theme may be transparent.
 const PANE_BG = "black"
 
 const FOLDER_ICON = "\ue5ff"
@@ -145,6 +146,7 @@ const extsOfKind = (...kinds: ExtKind[]) =>
 const PHOTO_EXTS = extsOfKind("photo")
 const VIDEO_EXTS = extsOfKind("video")
 const EXTERNAL_EXTS = extsOfKind("external")
+const MARKDOWN_EXTS = extsOfKind("doc")
 
 function iconFor(row: Row, open: boolean, theme: Plugin.Context["theme"]) {
   if (row.dir) return { glyph: open ? FOLDER_OPEN_ICON : FOLDER_ICON, color: theme.text.action.secondary.base }
@@ -246,18 +248,6 @@ function createSyntaxStyle(theme: Plugin.Context["theme"], owner: NativeResource
 
 type Result<T> = { ok: true; value: T } | { ok: false }
 
-const ERROR_MESSAGES: Record<string, string> = {
-  default: "Ocurrió un error inesperado.",
-  "File.save": "No se pudo guardar el archivo.",
-  "File.read": "No se pudo leer el archivo.",
-  "File.tooLarge": "El archivo es demasiado grande para editarlo aquí.",
-  "Preview.load": "No se pudo leer el archivo.",
-  "Tree.walk": "No se pudo leer la carpeta.",
-  "External.open": "No se pudo abrir el archivo con la app del sistema.",
-  "Session.open": "No se pudo abrir el panel.",
-  "Layout.toggle": "No se pudo actualizar el panel.",
-}
-
 const logError = (level: "error" | "warn" | "info", actionName: string, error: unknown) => {
   const detail = (error instanceof Error ? `${error.name}: ${error.message}` : String(error))
     .replace(/[\r\n"]+/g, " ")
@@ -285,6 +275,8 @@ interface Controller {
 }
 
 const [controller, setController] = createSignal<Controller>()
+const [language, setLanguage] = createSignal<Locale>("en")
+const t = () => MESSAGES[language()]
 let dismissedSession: string | undefined
 
 function TypeIcon(props: { path: string; color: string }) {
@@ -307,8 +299,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     }
   })
 
-  const [status, setStatus] = createSignal<string>()
-  const reportError = (actionName: string) => setStatus(ERROR_MESSAGES[actionName] ?? ERROR_MESSAGES.default)
+  const [status, setStatus] = createSignal<ErrorKey>()
+  const reportError = (key: ErrorKey) => setStatus(key)
   const clearStatus = () => setStatus(undefined)
 
   const session = () => context.data.session.get(props.panel.sessionID)
@@ -320,11 +312,34 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   })
   const filesOpen = () => layout.open
 
+  const [storedLanguage, updateLanguage] = context.storage.memory<{ locale: Locale }>("language", {
+    initial: { locale: "en" },
+  })
+  createEffect(on(() => storedLanguage.locale, (locale) => setLanguage(locale)))
+
+  const toggleLanguage = () => {
+    const next: Locale = language() === "en" ? "es" : "en"
+    if (
+      !handleAsync(
+        () =>
+          updateLanguage((draft) => {
+            draft.locale = next
+          }),
+        "Language.toggle",
+      ).ok
+    ) {
+      reportError("Language.toggle")
+      return
+    }
+    clearStatus()
+  }
+
   const [expanded, setExpanded] = createSignal<Set<string>>(new Set())
   const [dirs, setDirs] = createSignal<Record<string, Entry[]>>({})
   const [index, setIndex] = createSignal(0)
   const [version, setVersion] = createSignal(0)
   const [editing, setEditing] = createSignal<{ path: string; text: string } | null>(null)
+  const [markdownPreview, setMarkdownPreview] = createSignal(false)
   let editor: TextareaRenderable | undefined
   onCleanup(() => (editor = undefined))
 
@@ -382,30 +397,32 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const isImage = (row: Row | undefined) => !!row && !row.dir && PHOTO_EXTS.has(extOf(row.name))
   const isVideo = (row: Row | undefined) => !!row && !row.dir && VIDEO_EXTS.has(extOf(row.name))
   const isExternal = (row: Row | undefined) => !!row && !row.dir && EXTERNAL_EXTS.has(extOf(row.name))
+  const isMarkdown = (row: Row | undefined) => !!row && !row.dir && MARKDOWN_EXTS.has(extOf(row.name))
   const selectedImage = createMemo(() => isImage(selected()))
   const selectedVideo = createMemo(() => isVideo(selected()))
   const selectedExternal = createMemo(() => isExternal(selected()))
+  const markdownMode = createMemo(() => markdownPreview() && isMarkdown(selected()))
 
   const preview = createMemo(() => {
     version() // cache-buster: fuerza releer el archivo tras guardar o refrescar
     const row = selected()
-    if (!row) return { text: "", note: "sin archivos", binary: false }
+    if (!row) return { text: "", note: t().preview.noFiles, binary: false }
     if (row.dir) return { text: "", note: "", binary: false }
-    if (isImage(row)) return { text: "", note: "imagen", binary: true }
-    if (isVideo(row)) return { text: "", note: "video", binary: true }
+    if (isImage(row)) return { text: "", note: t().preview.image, binary: true }
+    if (isVideo(row)) return { text: "", note: t().preview.video, binary: true }
     if (isExternal(row)) return { text: "", note: extOf(row.name), binary: true }
     const result = handleAsync(() => readHead(row.path, PREVIEW_BYTES), "Preview.load")
-    if (!result.ok) return { text: "", note: ERROR_MESSAGES["Preview.load"], binary: false }
+    if (!result.ok) return { text: "", note: t().errors["Preview.load"], binary: false }
     const { text, truncated } = result.value
-    if (isBinaryText(text)) return { text: "", note: "binario", binary: true }
+    if (isBinaryText(text)) return { text: "", note: t().preview.binary, binary: true }
     const clipped = clipLines(text, PREVIEW_LINES, PREVIEW_COLS)
     return {
       text: clipped.text,
       note: truncated
-        ? "vista parcial"
+        ? t().preview.partial
         : clipped.total > PREVIEW_LINES
-          ? `primeras ${PREVIEW_LINES} de ${clipped.total} líneas`
-          : `${clipped.total} líneas`,
+          ? t().preview.firstLines(PREVIEW_LINES, clipped.total)
+          : t().preview.lines(clipped.total),
       binary: false,
     }
   })
@@ -549,62 +566,85 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     props.panel.close()
   }
 
-  const commands: KeymapCommand[] = [
-    { id: "sh4dow-file-browser.down", title: "Siguiente archivo", bind: "down,j", run: () => move(1) },
-    { id: "sh4dow-file-browser.up", title: "Archivo anterior", bind: "up,k", run: () => move(-1) },
-    { id: "sh4dow-file-browser.enter", title: "Abrir / colapsar", bind: "enter,right,l", run: activate },
-    { id: "sh4dow-file-browser.left", title: "Colapsar / subir", bind: "left,h", run: collapse },
+  const hint = createMemo(() => {
+    if (editing()) return t().hint.save
+    const base = canEdit()
+      ? t().hint.edit
+      : selectedVideo()
+        ? t().hint.openVideo
+        : selectedExternal()
+          ? t().hint.openFile
+          : selectedImage()
+            ? t().hint.openImage
+            : ""
+    const markdown = isMarkdown(selected()) ? (markdownMode() ? t().hint.markdownCode : t().hint.markdownPreview) : ""
+    return [base, markdown].filter(Boolean).join(" · ")
+  })
+
+  const commands = createMemo<KeymapCommand[]>(() => [
+    { id: "sh4dow-file-browser.down", title: t().commands.down, bind: "down,j", run: () => move(1) },
+    { id: "sh4dow-file-browser.up", title: t().commands.up, bind: "up,k", run: () => move(-1) },
+    { id: "sh4dow-file-browser.enter", title: t().commands.enter, bind: "enter,right,l", run: activate },
+    { id: "sh4dow-file-browser.left", title: t().commands.left, bind: "left,h", run: collapse },
     {
       id: "sh4dow-file-browser.scroll-x-left",
-      title: "Scroll horizontal a la izquierda",
+      title: t().commands.scrollLeft,
       bind: "shift+left",
       run: () => listScroll?.scrollBy({ x: -SCROLL_STEP, y: 0 }),
     },
     {
       id: "sh4dow-file-browser.scroll-x-right",
-      title: "Scroll horizontal a la derecha",
+      title: t().commands.scrollRight,
       bind: "shift+right",
       run: () => listScroll?.scrollBy({ x: SCROLL_STEP, y: 0 }),
     },
     {
       id: "sh4dow-file-browser.preview-left",
-      title: "Preview: scroll a la izquierda",
+      title: t().commands.previewLeft,
       bind: "alt+left",
       run: () => previewScroll?.scrollBy({ x: -SCROLL_STEP, y: 0 }),
     },
     {
       id: "sh4dow-file-browser.preview-right",
-      title: "Preview: scroll a la derecha",
+      title: t().commands.previewRight,
       bind: "alt+right",
       run: () => previewScroll?.scrollBy({ x: SCROLL_STEP, y: 0 }),
     },
     {
       id: "sh4dow-file-browser.preview-up",
-      title: "Preview: scroll arriba",
+      title: t().commands.previewUp,
       bind: "alt+up",
       run: () => previewScroll?.scrollBy({ x: 0, y: -1 }),
     },
     {
       id: "sh4dow-file-browser.preview-down",
-      title: "Preview: scroll abajo",
+      title: t().commands.previewDown,
       bind: "alt+down",
       run: () => previewScroll?.scrollBy({ x: 0, y: 1 }),
     },
-    { id: "sh4dow-file-browser.edit", title: "Editar archivo", bind: "e", enabled: canEdit, run: startEdit },
-    { id: "sh4dow-file-browser.open-external", title: "Abrir con la app del sistema", bind: "o", enabled: () => selectedImage() || selectedVideo() || selectedExternal(), run: openExternally },
-    { id: "sh4dow-file-browser.files", title: "Mostrar / ocultar archivos", bind: "f", run: toggleFiles },
-    { id: "sh4dow-file-browser.refresh", title: "Refrescar", bind: "r", run: refresh },
-    { id: "sh4dow-file-browser.close", title: "Cerrar panel", bind: "q", run: close },
-  ]
+    { id: "sh4dow-file-browser.edit", title: t().commands.edit, bind: "e", enabled: canEdit, run: startEdit },
+    {
+      id: "sh4dow-file-browser.markdown",
+      title: t().commands.markdown,
+      bind: "m",
+      enabled: () => isMarkdown(selected()),
+      run: () => setMarkdownPreview((value) => !value),
+    },
+    { id: "sh4dow-file-browser.open-external", title: t().commands.openExternal, bind: "o", enabled: () => selectedImage() || selectedVideo() || selectedExternal(), run: openExternally },
+    { id: "sh4dow-file-browser.files", title: t().commands.files, bind: "f", run: toggleFiles },
+    { id: "sh4dow-file-browser.language", title: t().commands.language, bind: "t", run: toggleLanguage },
+    { id: "sh4dow-file-browser.refresh", title: t().commands.refresh, bind: "r", run: refresh },
+    { id: "sh4dow-file-browser.close", title: t().commands.close, bind: "q", run: close },
+  ])
 
-  const editCommands: KeymapCommand[] = [
-    { id: "sh4dow-file-browser.save", title: "Guardar archivo", bind: "ctrl+s", run: saveEdit },
-    { id: "sh4dow-file-browser.cancel", title: "Cancelar edición", bind: "escape", run: cancelEdit },
-  ]
+  const editCommands = createMemo<KeymapCommand[]>(() => [
+    { id: "sh4dow-file-browser.save", title: t().commands.save, bind: "ctrl+s", run: saveEdit },
+    { id: "sh4dow-file-browser.cancel", title: t().commands.cancel, bind: "escape", run: cancelEdit },
+  ])
 
   const instance: Controller = {
     enabled: () => !!editing() || props.panel.focused,
-    keys: () => (editing() ? editCommands : commands),
+    keys: () => (editing() ? editCommands() : commands()),
   }
   createEffect(() => setController(instance))
   onCleanup(() => {
@@ -634,13 +674,13 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     >
       <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2} flexDirection="row" gap={1}>
         <text fg={theme.text.base} attributes={TextAttributes.BOLD} wrapMode="none">
-          Sesión
+          {t().session}
         </text>
         <text fg={theme.text.muted} wrapMode="none" truncate flexGrow={1}>
           {session()?.title ?? props.panel.sessionID}
         </text>
         <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
-          {filesOpen() ? "(f) Cerrar Proyecto" : "(f) Abrir Proyecto"} (q) Cerrar Panel
+          {filesOpen() ? t().closeProject : t().openProject} {t().closePanel}
         </text>
       </box>
 
@@ -662,16 +702,18 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
         </text>
         <text fg={theme.text.muted} wrapMode="none" flexGrow={1} />
         <text fg={theme.text.muted} wrapMode="none">
-          {editing() ? "(Ctrl + S) Guardar Archivo" : canEdit() ? "(e) Editar Archivo" : selectedVideo() ? "(o) Abrir Video" : selectedExternal() ? "(o) Abrir Archivo" : selectedImage() ? "(o) Abrir Imagen" : ""}
+          {hint()}
         </text>
       </box>
 
       <Show when={status()}>
-        <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2}>
-          <text fg={theme.text.feedback.error.base} wrapMode="none" truncate>
-            {status()}
-          </text>
-        </box>
+        {(key) => (
+          <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2}>
+            <text fg={theme.text.feedback.error.base} wrapMode="none" truncate>
+              {t().errors[key()]}
+            </text>
+          </box>
+        )}
       </Show>
 
       <box flexGrow={1} minHeight={0} flexDirection="row">
@@ -773,17 +815,17 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                 <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
                   <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
                   <text fg={theme.text.muted}>
-                    {selectedVideo() ? "No se puede visualizar aquí con audio." : "No se puede visualizar aquí."}
+                    {selectedVideo() ? t().preview.cannotViewAudio : t().preview.cannotView}
                   </text>
                   <text fg={theme.text.action.primary.selected} onMouseUp={openExternally}>
-                    Abrir con la app del sistema
+                    {t().preview.openExternal}
                   </text>
                 </box>
               </Show>
               <Show when={!selectedImage() && !selectedVideo() && !selectedExternal() && preview().binary}>
                 <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
                   <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
-                  <text fg={theme.text.muted}>No se puede visualizar: archivo binario</text>
+                  <text fg={theme.text.muted}>{t().preview.binaryFile}</text>
                 </box>
               </Show>
               <Show when={!selectedImage() && !preview().binary}>
@@ -797,13 +839,21 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                 scrollY
                 {...scrollProps(theme, { flexDirection: "row" })}
               >
-                <code
-                  content={preview().text}
-                  filetype={filetypeFor(selected()?.name ?? "")}
-                  syntaxStyle={syntax}
-                  width={previewWidth()}
-                  wrapMode="none"
-                />
+                <Show
+                  when={markdownMode()}
+                  fallback={
+                    <code
+                      content={preview().text}
+                      filetype={filetypeFor(selected()?.name ?? "")}
+                      syntaxStyle={syntax}
+                      width={previewWidth()}
+                      wrapMode="none"
+                      conceal={false}
+                    />
+                  }
+                >
+                  <markdown content={preview().text} syntaxStyle={syntax} flexGrow={1} />
+                </Show>
               </scrollbox>
               </Show>
               </Show>
@@ -881,8 +931,8 @@ export default Plugin.define({
       commands: [
         {
           id: "sh4dow-file-browser.open",
-          title: "Sh4dow File Browser: abrir",
-          group: "Sesión",
+          title: t().commands.open,
+          group: t().session,
           palette: true,
           suggested: () => !context.ui.panel.current(),
           bind: "<leader>s",

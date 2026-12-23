@@ -22,7 +22,7 @@ Plugin TUI local de OpenCode: explorador de archivos con preview, edición y ape
 
 ## Convenciones
 
-- Texto visible de la UI en español; código, ramas, commits, PRs, issues y docs en inglés.
+- Texto visible de la UI en inglés por defecto (español disponible con la tecla `t`, idioma persistido en storage); código, ramas, commits, PRs, issues y docs en inglés.
 - Colores e iconos desde `context.theme`; nada hardcodeado salvo fondos donde el tema es `transparent`.
 - El plugin no debe romper el TUI: cualquier componente inexistente en el renderer lanza error en runtime y cierra el panel.
 
