@@ -806,7 +806,14 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   // ── Render ──
 
   return (
-    <box width="100%" height="100%" flexDirection="column" backgroundColor={PANE_BG} onMouseDown={focusPanel}>
+    <box
+      width="100%"
+      height="100%"
+      flexDirection="column"
+      // Opaque only while the project browser is open; transparent over the host otherwise.
+      backgroundColor={filesOpen() ? PANE_BG : undefined}
+      onMouseDown={focusPanel}
+    >
       {/* Session header: label, title fallback and available shortcut letters. */}
       <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2} flexDirection="row" gap={1}>
         <text fg={theme.text.base} attributes={TextAttributes.BOLD} wrapMode="none">
