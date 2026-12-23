@@ -2,7 +2,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { clampIndex, clipLines, extOf, filetypeFor, flattenTree, isBinaryText, parseGitignore, readHead } from "../lib"
+import { clampIndex, extOf, filetypeFor } from "../src/lib/paths"
+import { clipLines, isBinaryText, readHead } from "../src/lib/text"
+import { flattenTree } from "../src/lib/tree"
+import { parseGitignore } from "../src/lib/gitignore"
 describe("extOf", () => {
   it("returns the lowercase extension", () => expect(extOf("Panel.TSX")).toBe("tsx"))
   // Node's path.extname treats a leading dot as a hidden name, not an extension.
@@ -36,8 +39,13 @@ describe("isBinaryText", () => {
   it("accepts plain text", () => expect(isBinaryText("hola")).toBe(false))
 })
 describe("flattenTree", () => {
-  // Builds fake listing entries; the boolean marks directories that can expand into children.
-  const entries = (...names: [string, boolean][]): { name: string; dir: boolean }[] =>
+  // Fake listing entry; the boolean marks directories that can expand into children.
+  type EntryFixture = {
+    name: string
+    dir: boolean
+  }
+  // Builds fake listing entries from name and directory pairs.
+  const entries = (...names: [string, boolean][]): EntryFixture[] =>
     names.map(([name, dir]) => ({
       name,
       dir,

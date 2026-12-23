@@ -4,13 +4,9 @@ description: Use when writing or changing Vitest tests in sh4dow-file-browser fo
 license: MIT
 compatibility: opencode
 ---
-
 # Vitest Unit Testing — logic and component tests
-
 This skill covers ONLY unit/component tests with `vitest`. It does NOT cover manual TUI QA (see `qa`) or build/deploy.
-
 ## Checklist
-
 - [ ] Base config: `vitest.config.ts` at repo root; test files co-located with the module or under `__tests__/` as `*.test.ts` / `*.test.tsx`. If Vitest is not configured yet, add it as a dev dependency with a minimal Node config before writing tests.
 - [ ] Pure logic first: `parseQuery`, `filterEntries`, list param validation/caps, `sortEntries`, `iconFor`, `createSyntaxStyle`, path helpers (`node:path`). Mock `node:fs` with `vi.mock("node:fs", ...)` (and `node:fs/promises` if used); never access real user files.
 - [ ] Filesystem tests use real temp dirs: `mkdtempSync(join(tmpdir(), "sh4dow-"))` in `beforeEach`, `rmSync(dir, { recursive: true, force: true })` in `afterEach`; exercise walk/read/save against those temp files.
@@ -20,23 +16,15 @@ This skill covers ONLY unit/component tests with `vitest`. It does NOT cover man
 - [ ] Typed fixtures: in `__fixtures__/` or inline typed (`mockEntry: Entry`, `themeFixture: Theme`), never `any`. Host context stub only includes the members under test (`theme`, `ui`, `keymap`, `data`, `storage`).
 - [ ] Coverage by domain: fs services, filter/list helpers, keymap-to-controller actions, error mapping. Target ~80% on those domains; run `npx vitest run --coverage`.
 - [ ] Canonical command: `npx vitest run`; `npx vitest` watch is local only.
-
 ## Order per file
-
 - Imports (`vitest` -> node -> module under test) -> `vi.mock` calls at top -> `describe` per function -> `it` happy path + edge + error.
-
 ## Naming
-
 - Files `*.test.ts` (logic) / `*.test.tsx` (components). `describe` = module name (`filterEntries`), `it` = behavior (`ignores stale search results`).
-
 ## Verification
-
 - `npx vitest run` 0 failures; `npx vitest run --coverage` meets the domain target or documents the gap.
 - `grep` tests: no real path outside `tmpdir()`, no host or network calls.
 - Typecheck stays clean if the repo defines one; do not add tooling that was not requested.
-
 ## Out of scope
-
 - Manual TUI verification: see `qa`.
 - Layer placement: see `plugin-architecture`.
 - Formatting rules: see `ts-format`.
