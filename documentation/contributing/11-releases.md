@@ -1,6 +1,6 @@
 # Releases
 
-> How to cut a release of `sh4dow-file-browser`: freeze the version, QA, publish to npm and create the GitHub release.
+> How to cut a release of `sh4dow-file-browser`: freeze the version, QA, build the artifact, create the GitHub release and publish to the npm registry. The agent flow lives in the `release` and `publish` skills.
 
 ---
 
@@ -39,37 +39,56 @@ Then in the real OpenCode TUI:
 - Manual checklist from the `qa` skill: auto-open on `session.viewed`/`session.created`, `<leader>s`, tree navigation, preview (text/image/video), edit + `Ctrl + S` save, cancel edit, open externally, markdown preview `m`, language toggle `t`, help `?`, narrow/short resize.
 - English and Spanish UI text both readable.
 
-### 3. Publish to npm
+### 3. Build the artifact
 
-Confirm the package contents first:
+Confirm the package contents, then build the tarball that will be attached to the release and published:
 
 ```sh
 npm pack --dry-run
 # Expected: package.json, README, LICENSE and the 7 files listed in package.json "files"
-```
 
-Then publish (credentials in [Credentials](16-credentials.md)):
-
-```sh
-npm publish
+npm pack
+# Output: sh4dow-file-browser-X.Y.Z.tgz
 ```
 
 Peer dependencies (`@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js`) are provided by the OpenCode host and are not bundled.
 
-CI (`.github/workflows/ci.yml`) only runs `npm ci`, `npm run typecheck` and `npm test`; publishing is manual.
+CI (`.github/workflows/ci.yml`) only runs `npm ci`, `npm run typecheck` and `npm test`; releasing and publishing are manual.
 
 ### 4. Create the release on GitHub
 
-1. GitHub → Releases → **Draft a new release**.
-2. Tag `vX.Y.Z` (only from the UI, target `release/X.Y.Z`).
-3. **Generate release notes** → reorganize by category (`feat`/`fix`/`refactor`/`docs`/`style`/`test`/`chore`).
-4. Add the publication date and the npm version published.
-5. Publish the release.
+Either the GitHub UI (Releases → **Draft a new release**) or the CLI works:
 
-### 5. Verify the published artifact
+1. Tag `vX.Y.Z`, target `release/X.Y.Z`.
+2. Generate the notes → reorganize by category (`feat`/`fix`/`refactor`/`docs`/`style`/`test`/`chore`).
+3. Add the publication date and the released version.
+4. Attach the `sh4dow-file-browser-X.Y.Z.tgz` build and publish the release.
 
-- Install from the local plugin folder path (see [Distribution](15-distribution.md)) or from the published package.
-- Reopen the panel with `<leader>s` and confirm the version in `package.json` matches the tag.
+```sh
+gh release create vX.Y.Z --target release/X.Y.Z --title "sh4dow-file-browser X.Y.Z" `
+  --notes-file notes.md sh4dow-file-browser-X.Y.Z.tgz
+```
+
+### 5. Publish to the registry
+
+Take the tarball from the release, do not rebuild it:
+
+```sh
+gh release download vX.Y.Z --pattern "*.tgz"
+```
+
+npm, pnpm and bun publish to the same npm registry, so publish the tarball once (credentials in [Credentials](16-credentials.md)):
+
+```sh
+npm publish sh4dow-file-browser-X.Y.Z.tgz
+```
+
+Pre-release: `npm publish sh4dow-file-browser-X.Y.Z.tgz --tag next`.
+
+### 6. Verify the published artifact
+
+- `npm view sh4dow-file-browser version dist-tags` reports the released version and dist-tag.
+- Install from the local plugin folder path (see [Distribution](15-distribution.md)) or from the published package with npm, pnpm and bun; reopen the panel with `<leader>s` and confirm the version in `package.json` matches the tag.
 
 ---
 
@@ -77,8 +96,8 @@ CI (`.github/workflows/ci.yml`) only runs `npm ci`, `npm run typecheck` and `npm
 
 If a build must go out before full QA:
 
-- Branch `release/X.Y.Z-Alpha`, tag `vX.Y.Z-Alpha`.
-- Publish to npm with a non-default dist-tag: `npm publish --tag next`.
+- Branch `release/X.Y.Z-Alpha`, tag `vX.Y.Z-Alpha`, same build-and-release steps.
+- Publish the release tarball with a non-default dist-tag: `npm publish sh4dow-file-browser-X.Y.Z-Alpha.tgz --tag next`.
 - Mark the GitHub release as a pre-release in the notes.
 - The next stable release must pass full QA.
 
@@ -87,6 +106,6 @@ If a build must go out before full QA:
 ## Notes
 
 - The tag must match `package.json` `version`.
-- **Never** create tags from the command line.
+- **Never** create a bare local tag: tags come only from the GitHub Release (UI or `gh release create` targeting `release/X.Y.Z`).
 - There is no signing keystore or store track; distribution is npm + folder install.
 - Rollback: `npm unpublish sh4dow-file-browser@X.Y.Z` (within npm policy limits) or publish a patch, and mark the GitHub release as pre-release/older.

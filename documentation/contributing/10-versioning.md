@@ -29,7 +29,7 @@ There is no `versionCode` or build number: that concept does not apply to this p
 2. **No sibling services to sync**: unlike a web/api split, there is nothing else to align; only `package-lock.json` (keep it updated with `npm install --package-lock-only` or a normal `npm install`).
 3. **Change the version only in `release/*` or `hotfix/*` branches**, never in a Feature branch.
 4. `develop` is the default branch; `main` receives checkpoints from `develop`.
-5. Tags (`vX.Y.Z`) are created **only from the GitHub UI** when publishing a release, never locally.
+5. Tags (`vX.Y.Z`) are created only by the GitHub Release, from the UI or with `gh release create` targeting the release branch, never with a bare local `git tag`.
 6. Bump with `npm version <patch|minor|major> --no-git-tag-version` inside the release branch so `package.json` and `package-lock.json` change together, then commit.
 
 | Change | Version | Branch |
@@ -59,4 +59,4 @@ git diff package.json package-lock.json
 | `package.json` and `package-lock.json` disagree | Run `npm install` in the release branch and commit the lockfile |
 | Tag does not match `package.json` | Fix the `version` field before publishing; recreate the release |
 | Version bumped on a Feature/Fix/Refactor branch | Revert the bump and move it to the release branch |
-| Tag created locally | Delete it and create it only in the GitHub UI when making the release |
+| Tag created locally | Delete it and recreate it as part of the GitHub Release (UI or CLI) |
