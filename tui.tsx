@@ -2,7 +2,14 @@
 
 import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
-import { type ScrollBoxRenderable, TextAttributes, type TextareaRenderable } from "@opentui/core"
+import {
+  type NativeResourceOwner,
+  type ScrollBoxRenderable,
+  SyntaxStyle,
+  TextAttributes,
+  type TextareaRenderable,
+  type ThemeTokenStyle,
+} from "@opentui/core"
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, Show } from "solid-js"
 import {
   listEntries,
@@ -38,7 +45,7 @@ import {
 } from "./lib"
 import { handleAsync, logError } from "./logging"
 import { type ErrorKey, type Locale, MESSAGES, type Messages } from "./strings"
-import { createSyntaxStyle, scrollProps, solidBg } from "./syntax"
+import { scrollProps, solidBg } from "./syntax"
 
 type Row = TreeRow
 
@@ -82,6 +89,70 @@ const [language, setLanguage] = createSignal<Locale>("en")
 const tr = (): Messages => MESSAGES[language()]
 const formatCount = (value: number): string => new Intl.NumberFormat(language()).format(value)
 let dismissedSession: string | undefined
+
+const createSyntaxStyle = (theme: Plugin.Context["theme"], owner: NativeResourceOwner): SyntaxStyle => {
+  const rule = (
+    scope: string[],
+    foreground: string,
+    extra: Omit<ThemeTokenStyle["style"], "foreground" | "background"> = {},
+  ): ThemeTokenStyle => ({
+    scope,
+    style: {
+      foreground,
+      ...extra,
+    },
+  })
+  const syntax = theme.syntax
+  const markdown = theme.markdown
+  const feedback = theme.text.feedback
+  const rules = [
+    rule(["default"], theme.text.base),
+    rule(["comment", "comment.documentation"], syntax.comment, { italic: true }),
+    rule(["string", "symbol", "character", "character.special"], syntax.string),
+    rule(["number", "boolean", "constant", "float"], syntax.number),
+    rule(["keyword", "keyword.return", "keyword.conditional", "keyword.repeat", "keyword.coroutine"], syntax.keyword, {
+      italic: true,
+    }),
+    rule(["keyword.type"], syntax.type, { bold: true, italic: true }),
+    rule(["keyword.function", "function.method", "function", "constructor"], syntax.function),
+    rule(["keyword.import", "string.escape", "string.regexp", "tag.attribute", "keyword.export"], syntax.keyword),
+    rule(["operator", "keyword.operator", "punctuation.delimiter"], syntax.operator),
+    rule(["variable", "variable.parameter", "property", "parameter", "field"], syntax.variable),
+    rule(["variable.member", "function.method.call", "function.call"], syntax.function),
+    rule(["type", "module", "class", "namespace"], syntax.type),
+    rule(["punctuation", "punctuation.bracket"], syntax.punctuation),
+    rule(
+      ["variable.builtin", "type.builtin", "function.builtin", "constant.builtin", "variable.super", "tag"],
+      feedback.error.base,
+    ),
+    rule(["attribute", "annotation"], feedback.warning.base),
+    rule(["comment.error"], feedback.error.base, { bold: true, italic: true }),
+    rule(["comment.warning"], feedback.warning.base, { bold: true, italic: true }),
+    rule(["comment.todo", "comment.note"], feedback.info.base, { bold: true, italic: true }),
+    rule(["error"], feedback.error.base, { bold: true }),
+    rule(
+      [
+        "markup.heading",
+        "markup.heading.1",
+        "markup.heading.2",
+        "markup.heading.3",
+        "markup.heading.4",
+        "markup.heading.5",
+        "markup.heading.6",
+      ],
+      markdown.heading,
+      { bold: true },
+    ),
+    rule(["markup.bold", "markup.strong"], markdown.strong, { bold: true }),
+    rule(["markup.italic"], markdown.emphasis, { italic: true }),
+    rule(["markup.quote"], markdown.blockQuote, { italic: true }),
+    rule(["markup.raw", "markup.raw.block"], markdown.code),
+    rule(["markup.link", "markup.link.url", "string.special.url"], markdown.link, { underline: true }),
+    rule(["markup.list"], markdown.listItem),
+    rule(["debug"], theme.text.muted),
+  ]
+  return SyntaxStyle.fromTheme(rules, owner)
+}
 
 function TypeIcon(props: { path: string; color: string }) {
   return (
