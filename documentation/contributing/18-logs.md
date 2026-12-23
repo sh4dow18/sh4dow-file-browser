@@ -3,14 +3,14 @@
 > `C:\Users\ramgi\.local\share\opencode\log\opencode.log`. See `qa` and `error-handling`.
 ***
 ## Where the log lives
-`logging.ts` exports `LOG_FILE`:
+`src/services/logging.ts` exports `LOG_FILE`:
 - Base directory: `XDG_DATA_HOME` if set, otherwise `~/.local/share` (`homedir()`).
 - File: `<base>/opencode/log/opencode.log`.
 > That mirrors OpenCode's data directory so plugin records land beside host records. There is no
 > external crash reporter or remote telemetry: nothing leaves the machine.
 ***
 ## Record format
-Every plugin error goes through `logError(level, actionName, error)` in `logging.ts`:
+Every plugin error goes through `logError(level, actionName, error)` in `src/services/logging.ts`:
 ```text
 timestamp=2026-12-22T10:15:00.000Z level=ERROR message="sh4dow-file-browser <actionName>" error="<detail>"
 ```
@@ -22,7 +22,7 @@ timestamp=2026-12-22T10:15:00.000Z level=ERROR message="sh4dow-file-browser <act
   characters.
 - Writes use `appendFileSync`; any write failure is swallowed so logging never breaks the TUI.
 - No network status codes are logged here (no backend, no HTTP layer).
-- `handleAsync(fn, actionName)` in `logging.ts` wraps sync and async calls:
+- `handleAsync(fn, actionName)` in `src/services/logging.ts` wraps sync and async calls:
   - Success returns `{ ok: true, value }`.
   - A sync throw or async rejection calls `logError("error", actionName, error)` and returns `{ ok: false }`.
 ***
@@ -31,7 +31,7 @@ timestamp=2026-12-22T10:15:00.000Z level=ERROR message="sh4dow-file-browser <act
 | ------- | ----------------- |
 | `sh4dow-file-browser` | Every plugin record (`message="sh4dow-file-browser <actionName>"`) |
 | `level=ERROR` | Failures routed through `handleAsync` / `logError` |
-| `stage=setup` | Host-side plugin load; look for a clean line with no error after saving `tui.tsx` |
+| `stage=setup` | Host-side plugin load; look for a clean line with no error after saving `tui.tsx` or a `src/` module |
 | `reconciler` | Host reconciler error after hot reload or panel mount |
 PowerShell examples:
 ```powershell

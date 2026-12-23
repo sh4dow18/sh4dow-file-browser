@@ -11,9 +11,9 @@
 | Code comments | Explain non-obvious decisions in the source files |
 ***
 ## Rules
-1. **Language**: docs, code, branches, commits, PRs and issues in English. Visible UI text stays in `strings.ts` (`en` default, `es` with `t`).
+1. **Language**: docs, code, branches, commits, PRs and issues in English. Visible UI text stays in `src/strings/` (`en` default, `es` with `t`).
 2. **Verify before writing**: commands and paths must exist in this repo. Run the script you document (`npm run typecheck`, `npm test`, `npm run lint`) before quoting its output.
-3. **No invented features**: describe only what the code does (`tui.tsx`, `lib.ts`, `files.ts`, `logging.ts`, `syntax.ts`, `filetypes.ts`, `strings.ts`).
+3. **No invented features**: describe only what the code does (`tui.tsx`, `src/types/`, `src/constants/`, `src/lib/`, `src/services/`, `src/strings/`, `src/state/`, `src/ui/`).
 4. **Update on behavior change**: user-visible changes go to `README.md`; convention changes go to `AGENTS.md`; workflow changes go to the matching skill.
 5. **No Android/Kotlin/Gradle/Play Store leftovers**: this is a TypeScript + SolidJS + OpenTUI OpenCode plugin.
 6. **No secrets or raw logs**: never paste tokens, credentials or full local paths that reveal private data beyond the documented log path.

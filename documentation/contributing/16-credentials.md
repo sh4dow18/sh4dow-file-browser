@@ -22,7 +22,7 @@ npm publish        # release branch only, see 11-releases.md
 ## Repository hygiene
 - No `.env*` files exist or should be added; the plugin reads no environment secrets.
 - `.gitignore` currently covers `node_modules/` and `coverage/`; keep any local credential files (`.npmrc`, `.env*`) untracked.
-- Logging (`logging.ts`) writes only timestamp, level, plugin action name and a capped error detail; never log file contents, tokens or secrets.
+- Logging (`src/services/logging.ts`) writes only timestamp, level, plugin action name and a capped error detail; never log file contents, tokens or secrets.
 - Error details are collapsed to one line and truncated to 300 characters before logging.
 - Never commit the TUI log or paste tokens into issues/PRs; redact paths and tokens from pasted log lines.
 ***

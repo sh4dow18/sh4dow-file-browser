@@ -88,10 +88,11 @@ git checkout -b Feature/12-preview-image-cache
 ```
 See [Branching Strategy](05-branching.md).
 ### 3. Code
-Develop the change around `tui.tsx` and its modules, following [Code Style](08-code-style.md) and the matching `.opencode/skills/` skill (`ts-format`, `tsx-structure`, `plugin-architecture`, `tui-theming`, `error-handling`, `a11y`, `vitest-unit-testing`):
-- `tui.tsx`: `Plugin.define` setup, `SessionSidebar` panel component, keymap layers (panel layer priority 120 while focused; global `<leader>s` layer) and auto-open on `session.viewed` / `session.created`.
-- `files.ts`: filesystem services (`listEntries`, `loadPreview`, `readTextLimited`, `saveText`, `openPath`).
-- `lib.ts`, `logging.ts`, `syntax.ts`, `filetypes.ts`, `strings.ts`: pure helpers, error/logging, styling, extension metadata and localized strings.
+Develop the change around `tui.tsx` and the layered `src/` modules, following [Code Style](08-code-style.md) and the matching `.opencode/skills/` skill (`ts-format`, `tsx-structure`, `plugin-architecture`, `tui-theming`, `error-handling`, `a11y`, `vitest-unit-testing`):
+- `tui.tsx`: `Plugin.define` setup, keymap layers (panel layer priority 120 while focused; global `<leader>s` layer) and auto-open on `session.viewed` / `session.created`.
+- `src/ui/panel.tsx`: `SessionSidebar` panel component and UI pieces in `src/ui/`.
+- `src/services/`: filesystem services (`entries.ts` `listEntries`, `git.ts` `.gitignore`/branch, `preview.ts` `loadPreview`, `text.ts` `readTextLimited`/`saveText`, `open.ts` `openPath`, `logging.ts`).
+- `src/lib/`, `src/state/module.ts`, `src/constants/`, `src/types/`, `src/strings/`: pure helpers, controller/language signals, constants, types and localized strings.
 - `test/`: Vitest tests.
 > Before committing, run the automated checks and test the touched flow in the real TUI, then check the log:
 ```bash

@@ -39,15 +39,15 @@ export default Plugin.define({
 ## API change hotspots
 | Area | What breaks | Where |
 | ---- | ----------- | ----- |
-| Context fields | Renamed/removed `context.ui`, `keymap`, `data`, `storage`, `theme`, `renderer` | `tui.tsx` `setup`, `SessionSidebar` |
-| Render primitives | Only `box`, `text`, `scrollbox`, `image`, `code`, `textarea` are valid; an unknown component throws at runtime and closes the panel | JSX in `tui.tsx` |
+| Context fields | Renamed/removed `context.ui`, `keymap`, `data`, `storage`, `theme`, `renderer` | `tui.tsx` `setup`, `src/ui/panel.tsx` |
+| Render primitives | Only `box`, `text`, `scrollbox`, `image`, `code`, `textarea` are valid; an unknown component throws at runtime and closes the panel | JSX in `src/ui/`, `tui.tsx` |
 | Keymap | `context.keymap.layer(factory)` layer shape: `priority`, `enabled`, `commands`, `mode: "global"` | panel + global layers in `tui.tsx` |
 | Events | `session.viewed`, `session.created` payload carries `data.sessionID` | `requestOpen` subscriptions |
 | Router / panel | `context.ui.router.current()` route shape (`type === "session"`, `sessionID`); `context.ui.panel.open(name)` return value | auto-open and `<leader>s` |
 | Storage | `memory` sync vs `store` async signatures | `layout`, `language` accessors |
-| Theme tokens | Renamed `background.*`, `text.*`, `syntax.*`, `markdown.link`, `feedback.*` | `syntax.ts`, `filetypes.ts`, `tui.tsx` |
-| OpenTUI | `SyntaxStyle`, `TextAttributes`, `NativeResourceOwner`, `ScrollBoxRenderable`, `TextareaRenderable` | `tui.tsx`, `syntax.ts` |
-| Error API | `ui.toast.show({ message, variant })`, `ui.dialog.alert` | error paths in `tui.tsx` |
+| Theme tokens | Renamed `background.*`, `text.*`, `syntax.*`, `markdown.link`, `feedback.*` | `src/ui/syntax.ts`, `src/ui/theme.ts`, `src/constants/filetypes.ts`, `src/lib/filetypes.ts` |
+| OpenTUI | `SyntaxStyle`, `TextAttributes`, `NativeResourceOwner`, `ScrollBoxRenderable`, `TextareaRenderable` | `src/ui/syntax.ts`, `src/ui/`, `tui.tsx` |
+| Error API | `ui.toast.show({ message, variant })`, `ui.dialog.alert` | error paths in `tui.tsx` and `src/ui/panel.tsx` |
 ***
 ## Checking the OpenCode skill
 - The in-repo bridge reference is `.opencode/skills/opencode-bridge/SKILL.md`. Read it before changing host wiring and update it when the API changes.

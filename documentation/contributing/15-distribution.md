@@ -8,7 +8,7 @@
 | Version | `1.0.0` |
 | License | MIT (`LICENSE`) |
 | Entry | `"main": "tui.tsx"` |
-| Published files | `tui.tsx`, `lib.ts`, `files.ts`, `logging.ts`, `syntax.ts`, `filetypes.ts`, `strings.ts` (plus `package.json`, `README.md`, `LICENSE`) |
+| Published files | `tui.tsx` and the `src/` tree (plus `package.json`, `README.md`, `LICENSE`) |
 | Peer dependencies | `@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js` (host-provided, not bundled) |
 | Repository | `https://github.com/sh4dow18/sh4dow-file-browser.git` |
 Publish from a release branch (see [Releases](11-releases.md)):

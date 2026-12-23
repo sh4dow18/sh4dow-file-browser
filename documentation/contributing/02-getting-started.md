@@ -24,7 +24,7 @@ The `peerDependencies` (`@opencode/plugin`, `@opentui/*`, `solid-js`) are instal
 ## Scripts
 | Command | What it does |
 | ------- | ------------ |
-| `npm run typecheck` | `tsc --noEmit` over `*.ts`, `*.tsx` and `test/**/*.ts` |
+| `npm run typecheck` | `tsc --noEmit` over `*.ts`, `tui.tsx`, `src/**/*.ts(x)` and `test/**/*.ts` |
 | `npm test` | `vitest run` |
 | `npm run lint` | `biome check .` |
 | `npm run format` | `biome check --write .` (applies formatting and safe fixes) |

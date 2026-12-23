@@ -63,43 +63,46 @@ folder; there is no build step and no backend.
 | **UI** | SolidJS 1.9 · OpenTUI (`@opentui/solid`, `@opentui/core`) | Panel components, scrollboxes, `code`, `textarea`, `image` |
 | **Host API** | `@opencode/plugin` | `Plugin.define`, `session.panel` slot, keymap layers, storage, data events |
 | **Runtime** | Node 24+ (`node:fs`, `node:path`, `node:child_process`) | File system IO and external opener |
-| **Tests** | Vitest 5 (`test/**/*.test.ts`) | Unit tests for pure helpers and string catalogs |
+| **Tests** | Vitest 5 (`test/**/*.test.ts`) | Unit tests for pure helpers, git branch service and string catalogs |
 | **Lint / format** | Biome 2.6 | Format, lint and import checks |
 | **Git hooks** | Husky 9 | `commit-msg` hook validating the commit format |
 > Full dependency catalog: [`package.json`](package.json) · see [`documentation/contributing/17-packages.md`](documentation/contributing/17-packages.md).
 ***
 ## Architecture
-Layered modules with one-way dependencies; `tui.tsx` wires everything through `Plugin.define`.
+Layered modules under `src/` with one-way dependencies; `tui.tsx` stays a thin entry that wires everything through `Plugin.define`.
 ```text
-entry + state (tui.tsx) ──▶ services (files.ts) ──▶ pure helpers (lib.ts)
-          │                        │
-          ▼                        ▼
-presentation (filetypes.ts,   logging (logging.ts)
-syntax.ts) · strings.ts
+entry + state (tui.tsx, src/state/module.ts) ──▶ services (src/services/) ──▶ pure helpers (src/lib/)
+          │                                            │
+          ▼                                            ▼
+ui + theme (src/ui/) · constants (src/constants/)   logging (src/services/logging.ts)
+strings (src/strings/) · types (src/types/)
 ```
 | Layer | Modules | Responsibility |
 |---|---|---|
-| **Entry + state** | `tui.tsx` | Plugin wiring, slot renderer, keymap layers (panel priority 120 while focused; global `<leader>s`), auto-open retries, signals and controller |
-| **Services** | `files.ts` | List entries, read `.gitignore`, load preview with mtime, read/save text, open externally (all return `Result`) |
-| **Pure helpers** | `lib.ts` | Extension/path helpers, clipping, binary detection, tree flattening, bounded head read, `.gitignore` parsing |
-| **Logging** | `logging.ts` | `Result<T>`, `handleAsync`, `logError`, `LOG_FILE` |
-| **Presentation helpers** | `filetypes.ts`, `syntax.ts` | Extension table (icons, kind), syntax style, scroll props and panel background from `context.theme` |
-| **Strings** | `strings.ts` | `en` / `es` catalogs; `es` type-checked against the English shape |
-**Dependency rule:** entry/state → services → helpers. Helpers, presentation helpers and strings never
-touch fs, keymap or the plugin entry. Colors and icons come from `context.theme`; visible UI text comes
-from `strings.ts`.
+| **Entry + state** | `tui.tsx`, `src/state/module.ts` | `tui.tsx`: plugin wiring, slot render, keymap layers (panel priority 120 while focused; global `<leader>s`) and auto-open retries; `module.ts`: controller/language signals, `tr`, `formatCount` and dismissed-session helpers |
+| **Types + constants** | `src/types/`, `src/constants/` | Pure type declarations; `ROUTE` and panel limits (`panel.ts`), extension/icon tables (`filetypes.ts`) and extension to highlighter-language map (`languages.ts`) |
+| **Services** | `src/services/` | `entries.ts` list entries, `git.ts` `.gitignore`/branch, `preview.ts` load preview, `text.ts` read/save text, `open.ts` external open, `logging.ts` log/errors (`LOG_FILE`, `logError`, `handleAsync`); IO returns `Result` from `src/types/logging.ts` |
+| **Pure helpers** | `src/lib/` | `paths.ts`, `text.ts`, `tree.ts`, `gitignore.ts`, `filetypes.ts` (`iconFor`): extension/path helpers, clipping, binary detection, tree flattening, bounded head read, `.gitignore` parsing |
+| **Presentation / UI** | `src/ui/` | `panel.tsx` (`SessionSidebar`), `header.tsx`, `tree-list.tsx`, `preview-pane.tsx`, `editor-pane.tsx`, `footer.tsx`, `type-icon.tsx`; `syntax.ts` (`createSyntaxStyle`), `theme.ts` (`PANE_BG`, `scrollProps`) from `context.theme` |
+| **Strings** | `src/strings/` | `en.ts`, `es.ts`, `index.ts` (`MESSAGES`); `es` type-checked against the English shape |
+**Dependency rule:** entry/state → services → pure helpers; types and constants are leaf modules.
+Helpers, UI helpers, constants and strings never touch fs, keymap or the plugin entry. Colors and icons
+come from `context.theme`; visible UI text comes from `src/strings/`.
 ***
 ## Project Structure
 ```text
 sh4dow-file-browser/
-├── tui.tsx                    # Plugin entry, panel component, keymap layers and auto-open
-├── files.ts                   # fs services: entries, preview, read/save, external open
-├── lib.ts                     # Pure helpers: tree, clipping, head read, gitignore parse
-├── logging.ts                 # LOG_FILE, Result, handleAsync, logError
-├── filetypes.ts               # Extension table: icons, kinds, extension sets
-├── syntax.ts                  # Syntax style, scroll props, panel background from theme
-├── strings.ts                 # English and Spanish message catalogs
+├── tui.tsx                    # Plugin entry: keymap layers, auto-open and session.panel slot render
+├── src/
+│   ├── types/                 # Pure type declarations (tree, preview, filetypes, strings, logging, ...)
+│   ├── constants/             # ROUTE, panel limits, extension/icon tables, highlighter language map
+│   ├── lib/                   # Pure helpers: paths, text, tree, gitignore parse, iconFor
+│   ├── services/              # IO: entries, git, preview, text read/save, external open, logging
+│   ├── strings/               # en.ts, es.ts, index.ts (MESSAGES) UI catalogs
+│   ├── state/                 # module.ts: controller/language signals, tr, formatCount, dismissed session
+│   └── ui/                    # panel.tsx (SessionSidebar), panes/header/footer/tree, syntax.ts, theme.ts
 ├── test/
+│   ├── files.test.ts          # Unit tests for git branch service
 │   ├── lib.test.ts            # Unit tests for pure helpers
 │   └── strings.test.ts        # Locale catalog shape tests
 ├── documentation/contributing/ # 22 team guides
@@ -136,7 +139,7 @@ sh4dow-file-browser/
 ```bash
 npm install            # also installs the husky commit-msg hook
 npm run typecheck      # tsc --noEmit
-npm test               # vitest run (26 tests)
+npm test               # vitest run (30 tests)
 npm run lint           # biome check .
 npm run format         # biome check --write .
 ```
@@ -159,7 +162,7 @@ More in the [FAQ](documentation/contributing/21-faq.md).
 | Storage key `language` | **Persistent** | `{ locale: "en" \| "es" }` — UI language, default `en` |
 | `peerDependencies` | **Host** | `@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js` supplied by OpenCode |
 | `devDependencies` | **Local** | Same packages plus Biome, Husky, TypeScript, Vitest and Node types for development |
-| Theme | **Host** | Colors and icons from `context.theme`; backgrounds from `syntax.ts` |
+| Theme | **Host** | Colors and icons from `context.theme`; backgrounds from `src/ui/theme.ts` |
 No environment file, backend or credentials are needed. Details in
 [Runtime Configuration](documentation/contributing/12-runtime-configuration.md) and
 [State and Storage](documentation/contributing/13-state-and-storage.md).
@@ -167,7 +170,7 @@ No environment file, backend or credentials are needed. Details in
 ## Testing and CI
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # vitest run — lib.ts helpers + strings.ts catalogs (26 tests)
+npm test            # vitest run — helpers, git branch + strings catalogs (30 tests)
 npm run lint        # biome check .
 ```
 **CI** (`.github/workflows/ci.yml`, on pull requests and pushes to `develop`/`main`): Node 24 → `npm ci`

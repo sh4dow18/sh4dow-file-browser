@@ -7,13 +7,13 @@
 ## Technical reference by area
 | Area | Where |
 | ---- | ----- |
-| Panel UI, keymap, auto-open | `tui.tsx`, `a11y`, `tsx-structure`, `opencode-bridge` |
-| Pure helpers and tests | `lib.ts`, `test/lib.test.ts`, `vitest-unit-testing`, `pagination-filtering`, `search-filter-pattern` |
-| Fs services | `files.ts`, `error-handling` |
-| Logging and `Result` | `logging.ts`, [Logs](18-logs.md) |
-| Extension table and icons | `filetypes.ts` |
-| Syntax style, scroll and background | `syntax.ts`, `tui-theming` |
-| UI strings (en/es) | `strings.ts`, `test/strings.test.ts` |
+| Panel UI, keymap, auto-open | `tui.tsx`, `src/ui/`, `src/state/module.ts`, `a11y`, `tsx-structure`, `opencode-bridge` |
+| Pure helpers and tests | `src/lib/`, `test/lib.test.ts`, `vitest-unit-testing`, `pagination-filtering`, `search-filter-pattern` |
+| Fs services | `src/services/`, `test/files.test.ts`, `error-handling` |
+| Logging and `Result` | `src/services/logging.ts`, `src/types/logging.ts`, [Logs](18-logs.md) |
+| Extension table and icons | `src/constants/filetypes.ts`, `src/lib/filetypes.ts` |
+| Syntax style, scroll and background | `src/ui/syntax.ts`, `src/ui/theme.ts`, `tui-theming` |
+| UI strings (en/es) | `src/strings/`, `test/strings.test.ts` |
 | Architecture and imports | `plugin-architecture`, `srp-audit` |
 | Code style | `ts-format`, `tsx-structure` |
 | Git, issues, PRs, QA | `git-flow`, `issue-flow`, `issue-bug`, `issue-feature`, `issue-task`, `pr-description`, `qa` |
@@ -24,15 +24,18 @@ Skill files live in `.opencode/skills/<name>/SKILL.md`; see [AI Usage](20-ai.md)
 sh4dow-file-browser/
 ├── AGENTS.md              # Agent conventions (stack, validation, architecture, git guardrails)
 ├── README.md              # Install, features, scripts
+├── CONTRIBUTING.md        # Root contribution guide
 ├── package.json           # Scripts, host peerDependencies, devDependencies, files
-├── tui.tsx                # Plugin entry, panel component and keymap commands
-├── lib.ts                 # Pure helpers (tree flattening, clipping, file head, gitignore)
-├── files.ts               # Filesystem services
-├── logging.ts             # LOG_FILE, Result, logError, handleAsync
-├── syntax.ts              # Syntax style, scroll props, panel background
-├── filetypes.ts           # Extension table, icons, derived sets
-├── strings.ts             # English and Spanish UI catalogs
-├── test/                  # Vitest tests (lib.test.ts, strings.test.ts)
+├── tui.tsx                # Plugin entry: keymap layers, auto-open and slot render
+├── src/
+│   ├── types/             # Pure type declarations
+│   ├── constants/         # ROUTE, panel limits, filetype tables, language map
+│   ├── lib/               # Pure helpers (paths, text, tree, gitignore, iconFor)
+│   ├── services/          # IO (entries, git, preview, text, open, logging)
+│   ├── strings/           # English and Spanish UI catalogs and MESSAGES
+│   ├── state/             # module.ts: controller/language signals, tr, formatCount
+│   └── ui/                # SessionSidebar panel, panes, syntax.ts, theme.ts
+├── test/                  # Vitest tests (files.test.ts, lib.test.ts, strings.test.ts)
 ├── .github/workflows/     # ci.yml (typecheck + tests)
 ├── .husky/commit-msg      # Commit message hook
 ├── .opencode/skills/      # 18 project skills

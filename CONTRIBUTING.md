@@ -6,32 +6,34 @@
 mounted on the `session.panel` slot:
 | Piece | Role |
 | ----- | ---- |
-| `tui.tsx` | Plugin entry (`Plugin.define`, route `sh4dow-file-browser`): panel component, keymap layers and auto-open hooks |
-| `files.ts` + `lib.ts` | File system services and pure helpers (tree, gitignore filtering, preview read, save, external open) |
-| `strings.ts` | English / Spanish UI catalogs (`en` default, `es` with the `t` key) |
+| `tui.tsx` | Plugin entry (`Plugin.define`, route `sh4dow-file-browser`): keymap layers, auto-open hooks and `session.panel` slot render |
+| `src/ui/panel.tsx` + `src/ui/` | `SessionSidebar` panel component, panes, tree list, header/footer and syntax/theme helpers |
+| `src/services/` + `src/lib/` | File system services and pure helpers (tree, gitignore filtering, preview read, save, external open) |
+| `src/strings/` | English / Spanish UI catalogs (`en.ts`, `es.ts`, `index.ts`; `en` default, `es` with the `t` key) |
 | OpenCode host | Supplies the runtime (`@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js`); the plugin folder is loaded from `~/.config/opencode/plugins/<name>/tui.tsx` |
-There is no build step: OpenCode compiles `tui.tsx` and hot-reloads it on save. There is no backend,
-database or keystore; everything runs locally in the TUI process.
+There is no build step: OpenCode compiles `tui.tsx` and the `src/` modules it imports and hot-reloads on
+save. There is no backend, database or keystore; everything runs locally in the TUI process.
 ***
 ## Project architecture
 ```text
-entry + state (tui.tsx) ──▶ services (files.ts) ──▶ pure helpers (lib.ts)
-          │                        │
-          ▼                        ▼
-presentation (filetypes.ts,   logging (logging.ts)
-syntax.ts) · strings.ts
+entry + state (tui.tsx, src/state/module.ts) ──▶ services (src/services/) ──▶ pure helpers (src/lib/)
+          │                                            │
+          ▼                                            ▼
+ui + theme (src/ui/) · constants (src/constants/)   logging (src/services/logging.ts)
+strings (src/strings/) · types (src/types/)
 ```
 | Layer | Module | Responsibility |
 | ----- | ------ | -------------- |
-| Entry + state | `tui.tsx` | `Plugin.define`, `session.panel` slot, keymap layers (panel priority 120 while focused, global `<leader>s`), auto-open on `session.viewed`/`session.created`, SolidJS signals and module controller |
-| Services | `files.ts` | `node:fs` / `node:child_process` IO: list entries, read `.gitignore`, load preview, read/save text, open with the system app |
-| Pure helpers | `lib.ts` | Extension and path helpers, clipping, binary detection, tree flattening, bounded head read, `.gitignore` parsing |
-| Logging / errors | `logging.ts` | `Result<T>`, `handleAsync`, `logError` and `LOG_FILE` (host log path) |
-| Presentation helpers | `filetypes.ts`, `syntax.ts` | Extension table (icons, kind), syntax style, scroll props and panel background derived from `context.theme` |
-| Strings | `strings.ts` | `en` / `es` catalogs; `es` is typed against the English shape |
-Dependency rule: `entry/state → services → helpers`; services report through `logging.ts`.
-Render helpers, theme helpers and strings never import fs, keymap or plugin entry. Visible UI text
-always goes through `strings.ts`.
+| Entry + state | `tui.tsx`, `src/state/module.ts` | `tui.tsx`: `Plugin.define`, `session.panel` slot, keymap layers (panel priority 120 while focused, global `<leader>s`), auto-open on `session.viewed`/`session.created`; `module.ts`: SolidJS signals and module controller |
+| Types + constants | `src/types/`, `src/constants/` | Pure type declarations, `ROUTE` and panel limits, extension/icon tables and highlighter language map |
+| Services | `src/services/` | `node:fs` / `node:child_process` IO: list entries, read `.gitignore`/branch, load preview, read/save text, open with the system app; logging in `logging.ts` |
+| Pure helpers | `src/lib/` | Extension and path helpers, clipping, binary detection, tree flattening, bounded head read, `.gitignore` parsing, `iconFor` |
+| Logging / errors | `src/services/logging.ts`, `src/types/logging.ts` | `LOG_FILE`, `handleAsync`, `logError`; `Result<T>` type |
+| Presentation helpers | `src/ui/panel.tsx`, `src/ui/syntax.ts`, `src/ui/theme.ts`, `src/constants/filetypes.ts`, `src/lib/filetypes.ts` | `SessionSidebar` and UI components, extension table (icons, kind), syntax style, scroll props and panel background derived from `context.theme` |
+| Strings | `src/strings/` | `en.ts` / `es.ts` catalogs and `index.ts` (`MESSAGES`); `es` is typed against the English shape |
+Dependency rule: `entry/state → services → helpers`; services report through `src/services/logging.ts`.
+UI helpers, theme helpers, constants and strings never import fs, keymap or plugin entry. Visible UI text
+always goes through `src/strings/`.
 ***
 ## Purpose of this guide
 - Standardize plugin development on the OpenCode host API and the OpenTUI/SolidJS stack.

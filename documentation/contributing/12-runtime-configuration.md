@@ -7,7 +7,7 @@
 | Installed folder | `~/.config/opencode/plugins/sh4dow-file-browser/` |
 | Entry file | `tui.tsx` (`package.json` `"main": "tui.tsx"`) |
 | Build step | None; OpenCode compiles the TSX and hot-reloads on save |
-| Route / panel name | `sh4dow-file-browser` (`ROUTE` in `tui.tsx`) |
+| Route / panel name | `sh4dow-file-browser` (`ROUTE` in `src/constants/panel.ts`) |
 | Open shortcut | `<leader>s`, palette command "Sh4dow File Browser: open" |
 `opencode.json` in the repo only declares `$schema`; the plugin reads no settings from it.
 ***
@@ -35,19 +35,19 @@ Colors and icons come from `context.theme`; nothing is hardcoded.
 | ---- | ------ |
 | Surfaces | `background.base`, `background.raised.base`, `background.raised.max` |
 | Text | `text.base`, `text.muted`, `text.action.primary.selected` |
-| Syntax and markdown | `syntax.*` (via `createSyntaxStyle` in `tui.tsx`), `markdown.link` |
+| Syntax and markdown | `syntax.*` (via `createSyntaxStyle` in `src/ui/syntax.ts`), `markdown.link` |
 | Feedback | `feedback.success`, `feedback.error` |
-| Icons | `iconFor` in `filetypes.ts` maps file kinds to the tokens above |
-Single allowed literal: `PANE_BG = "black"` in `syntax.ts`, used as the opaque panel/scrollbox background when the host theme background is `transparent`.
+| Icons | `iconFor` in `src/lib/filetypes.ts` maps file kinds from the extension table in `src/constants/filetypes.ts` to the tokens above |
+Single allowed literal: `PANE_BG = "black"` in `src/ui/theme.ts`, used as the opaque panel/scrollbox background when the host theme background is `transparent`.
 ***
 ## Commands and layers
 | Layer | Scope | Details |
 | ----- | ----- | ------- |
 | Panel layer | priority `120` | Enabled while `panel.focused`; tree, preview, edit, save, toggle keys |
 | Global layer | `mode: "global"` | `<leader>s` when no panel is open; opens `ROUTE` |
-The panel keymap controller is published by the mounted `SessionSidebar` via the module-level `createSignal`.
+The panel keymap controller is published by the mounted `SessionSidebar` (`src/ui/panel.tsx`) via the module-level `createSignal` in `src/state/module.ts`.
 ***
 ## Verification
-- `grep` for color literals in `tui.tsx`: only the documented black fallback is allowed.
+- `grep` for color literals in `tui.tsx` and `src/`: only the documented black fallback (`PANE_BG` in `src/ui/theme.ts`) is allowed.
 - `C:\Users\ramgi\.local\share\opencode\log\opencode.log`: `stage=setup` clean after save/reload.
 - Manual TUI test in the active theme (including a transparent background theme).

@@ -12,15 +12,15 @@ fixes, run `npm run format`.
 re-check `npm run lint`.
 ### Can I import a new runtime package?
 Only Node built-ins and the host peers (`@opencode/plugin`, `@opentui/core`, `@opentui/solid`,
-`solid-js`) are available to `tui.tsx` at runtime; OpenCode provides them. See
-[Packages](17-packages.md).
+`solid-js`) are available to the plugin (`tui.tsx` and `src/` modules) at runtime; OpenCode provides
+them. See [Packages](17-packages.md).
 ***
 ## TUI runtime
 ### Panel does not open
 Use `<leader>s` or the "Sh4dow File Browser: open" command. Auto-open listens to `session.viewed`
 and `session.created` with retries, so a newly opened session should attach it too.
 ### The panel closed or the TUI broke after saving
-OpenCode hot-reloads `tui.tsx` on save. A component missing from the renderer throws at runtime and
+OpenCode hot-reloads the plugin when a source file is saved. A component missing from the renderer throws at runtime and
 closes the panel. Check `C:\Users\ramgi\.local\share\opencode\log\opencode.log` for
 `sh4dow-file-browser`, `stage=setup` or `reconciler` entries ([Logs](18-logs.md)), reopen the panel
 and continue.
@@ -30,7 +30,7 @@ if that variable is set. Log write failures are swallowed on purpose, so a missi
 when the path is not writable; the TUI still works.
 ### UI is in the wrong language
 Press `t` to toggle English/Spanish; the choice is persisted in storage. Default is English. Text
-lives in `strings.ts`, so missing translations are fixed there, not in components.
+lives in `src/strings/`, so missing translations are fixed there, not in components.
 ### Keys do not respond while the panel is open
 The panel keymap layer has priority 120 and is active while `panel.focused`; the `<leader>s` shortcut
 lives in the global layer. Click or focus the panel, press `?` to see every binding, and remember
@@ -42,7 +42,7 @@ Preview covers text, images (`png`, `jpg`, `jpeg`, `gif`, `webp`) and video; oth
 offered to the system app.
 ### Text file shows a binary note instead of content
 Binary-looking content never reaches the code viewer; it is replaced by the localized binary note
-(`strings.ts` `preview.binary`), and an edit request on it is ignored.
+(`src/strings/` `preview.binary`), and an edit request on it is ignored.
 ### A large text file is not editable
 Inline editing is capped at 2 MB per text file. Preview is cached by file mtime.
 ### Markdown shows raw text

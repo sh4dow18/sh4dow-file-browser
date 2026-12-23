@@ -2,8 +2,8 @@
 > Dependencies live in `package.json` + `package-lock.json`, not in a version catalog. See `plugin-architecture`.
 ***
 ## Runtime model
-There is no build step and no bundler. OpenCode loads `tui.tsx` and compiles it, and provides the host
-packages at runtime. Everything in `peerDependencies` must stay host-provided; see [AI Usage](20-ai.md)
+There is no build step and no bundler. OpenCode loads `tui.tsx` and compiles it (plus the `src/`
+modules it imports), and provides the host packages at runtime. Everything in `peerDependencies` must stay host-provided; see [AI Usage](20-ai.md)
 for the skills that enforce the dependency boundary.
 | Package | Range | Role |
 | ------- | ----- | ---- |
@@ -29,15 +29,15 @@ Node **24+** is required (README, CI).
 | Script | Command | Notes |
 | ------ | ------- | ----- |
 | `typecheck` | `tsc --noEmit` | CI runs it |
-| `test` | `vitest run` | CI runs it; 26 tests in `test/lib.test.ts` and `test/strings.test.ts` |
+| `test` | `vitest run` | CI runs it; 30 tests across `test/files.test.ts`, `test/lib.test.ts` and `test/strings.test.ts` |
 | `lint` | `biome check .` | Local only; CI does not run it |
 | `format` | `biome check --write .` | Applies Biome fixes |
 | `prepare` | `husky` | Installs the commit-msg hook on `npm install` |
 ***
 ## Published files
-`package.json` lists the shipped modules in `files`: `tui.tsx`, `lib.ts`, `files.ts`, `logging.ts`,
-`syntax.ts`, `filetypes.ts`, `strings.ts`. Tests and `.opencode/` are not part of the package.
-`test/` imports `lib.ts`, so add new runtime modules to `files` when they are imported by `tui.tsx`.
+`package.json` lists the shipped entries in `files`: `tui.tsx` and `src` (the layered runtime modules).
+Tests and `.opencode/` are not part of the package. `test/` imports runtime modules under `src/`, so
+keep new runtime modules under `src/` when they are imported by `tui.tsx`.
 ***
 ## Adding or updating a dependency
 1. Prefer Node built-ins or the host peers above; a new runtime dependency would have to be provided

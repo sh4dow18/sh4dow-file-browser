@@ -20,14 +20,14 @@ npm test
 npm run lint
 ```
 Then in the real OpenCode TUI:
-- Save `tui.tsx` and check `C:\Users\ramgi\.local\share\opencode\log\opencode.log` (`stage=setup` clean, no reconciler or render errors).
+- Save a source file (`tui.tsx` or a `src/` module) and check `C:\Users\ramgi\.local\share\opencode\log\opencode.log` (`stage=setup` clean, no reconciler or render errors).
 - Manual checklist from the `qa` skill: auto-open on `session.viewed`/`session.created`, `<leader>s`, tree navigation, preview (text/image/video), edit + `Ctrl + S` save, cancel edit, open externally, markdown preview `m`, language toggle `t`, help `?`, narrow/short resize.
 - English and Spanish UI text both readable.
 ### 3. Build the artifact
 Confirm the package contents, then build the tarball that will be attached to the release and published:
 ```sh
 npm pack --dry-run
-# Expected: package.json, README, LICENSE and the 7 files listed in package.json "files"
+# Expected: package.json, README, LICENSE and the entries listed in package.json "files" (`tui.tsx` and `src/`)
 
 npm pack
 # Output: sh4dow-file-browser-X.Y.Z.tgz

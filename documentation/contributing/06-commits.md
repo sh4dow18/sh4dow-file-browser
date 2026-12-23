@@ -74,7 +74,7 @@ The repo ships a local Husky hook, `.husky/commit-msg`, installed by `npm instal
 - [ ] `npm run typecheck`, `npm test` and `npm run lint` green
 - [ ] Touched flow tested manually in the real OpenCode TUI
 - [ ] `opencode.log` has `stage=setup` clean and no reconciler or render errors
-- [ ] New or changed visible text added to `strings.ts` in English and Spanish
+- [ ] New or changed visible text added to `src/strings/` in English and Spanish
 - [ ] Message follows `#<issue> <type>(<scope>): <desc>` in English
 - [ ] No secrets or temporary files included
 - [ ] The commit is atomic (a single logical change)

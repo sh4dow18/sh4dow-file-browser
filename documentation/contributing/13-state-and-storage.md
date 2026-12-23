@@ -2,7 +2,7 @@
 > What the plugin keeps in memory, what survives restarts, and how to reset it. Replaces database backup: there is no database and no export job.
 ***
 ## In-memory state (per mounted panel)
-Held in SolidJS signals/plain variables inside `SessionSidebar` (`tui.tsx`). Lost when the panel unmounts or the TUI exits.
+Held in SolidJS signals/plain variables inside `SessionSidebar` (`src/ui/panel.tsx`). Lost when the panel unmounts or the TUI exits; the module-level controller and language signals live in `src/state/module.ts`.
 | State | Meaning | Reset behavior |
 | ----- | ------- | -------------- |
 | `expanded`, `dirs` | Tree expansion and cached directory listings | Rebuilt from disk for the current root |
