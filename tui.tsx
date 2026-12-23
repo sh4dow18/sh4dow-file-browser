@@ -57,10 +57,12 @@ const IGNORED = new Set([
 const PREVIEW_LINES = 500
 const PREVIEW_COLS = 400
 const PREVIEW_BYTES = 256 * 1024
+const PREVIEW_CACHE_MAX = 200
 const EDIT_LIMIT_BYTES = 2 * 1024 * 1024
 const SCROLL_STEP = 4
 
 type Row = TreeRow
+type PreviewSource = { mtime: number; text: string; truncated: boolean }
 
 interface Controller {
   enabled: () => boolean
@@ -135,9 +137,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const [expanded, setExpanded] = createSignal<Set<string>>(new Set())
   const [dirs, setDirs] = createSignal<Record<string, TreeEntry[]>>({})
   const [index, setIndex] = createSignal(0)
-  const [version, setVersion] = createSignal(0)
   const [editing, setEditing] = createSignal<{ path: string; text: string } | null>(null)
   const [markdownPreview, setMarkdownPreview] = createSignal(false)
+  const previewCache = new Map<string, PreviewSource>()
   let editor: TextareaRenderable | undefined
   onCleanup(() => (editor = undefined))
 
@@ -189,21 +191,27 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const markdownMode = createMemo(() => markdownPreview() && isMarkdown(selected()))
 
   const preview = createMemo(() => {
-    version() // cache-buster: fuerza releer el archivo tras guardar o refrescar
     const row = selected()
     if (!row) return { text: "", note: t().preview.noFiles, binary: false }
     if (row.dir) return { text: "", note: "", binary: false }
     if (isImage(row)) return { text: "", note: t().preview.image, binary: true }
     if (isVideo(row)) return { text: "", note: t().preview.video, binary: true }
     if (isExternal(row)) return { text: "", note: extOf(row.name), binary: true }
-    const result = handleAsync(() => readHead(row.path, PREVIEW_BYTES), "Preview.load")
-    if (!result.ok) return { text: "", note: t().errors["Preview.load"], binary: false }
-    const { text, truncated } = result.value
-    if (isBinaryText(text)) return { text: "", note: t().preview.binary, binary: true }
-    const clipped = clipLines(text, PREVIEW_LINES, PREVIEW_COLS)
+    const stat = handleAsync(() => statSync(row.path).mtimeMs, "Preview.load")
+    if (!stat.ok) return { text: "", note: t().errors["Preview.load"], binary: false }
+    let source = previewCache.get(row.path)
+    if (!source || source.mtime !== stat.value) {
+      const result = handleAsync(() => readHead(row.path, PREVIEW_BYTES), "Preview.load")
+      if (!result.ok) return { text: "", note: t().errors["Preview.load"], binary: false }
+      source = { mtime: stat.value, ...result.value }
+      if (previewCache.size > PREVIEW_CACHE_MAX) previewCache.clear()
+      previewCache.set(row.path, source)
+    }
+    if (isBinaryText(source.text)) return { text: "", note: t().preview.binary, binary: true }
+    const clipped = clipLines(source.text, PREVIEW_LINES, PREVIEW_COLS)
     return {
       text: clipped.text,
-      note: truncated
+      note: source.truncated
         ? t().preview.partial
         : clipped.total > PREVIEW_LINES
           ? t().preview.firstLines(PREVIEW_LINES, clipped.total)
@@ -289,7 +297,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const refresh = () => {
     clearStatus()
     setDirs({})
-    setVersion((value) => value + 1)
     loadDir(root())
   }
 
@@ -325,7 +332,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     }
     clearStatus()
     setEditing(null)
-    setVersion((value) => value + 1)
     props.panel.focus()
   }
 
