@@ -46,7 +46,7 @@ import {
 } from "./lib"
 import { handleAsync, logError } from "./logging"
 import { type ErrorKey, type Locale, MESSAGES, type Messages } from "./strings"
-import { scrollProps, solidBg } from "./syntax"
+import { PANE_BG, scrollProps } from "./syntax"
 
 // ── Types ──
 
@@ -806,13 +806,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   // ── Render ──
 
   return (
-    <box
-      width="100%"
-      height="100%"
-      flexDirection="column"
-      backgroundColor={theme.background.raised.base}
-      onMouseDown={focusPanel}
-    >
+    <box width="100%" height="100%" flexDirection="column" backgroundColor={PANE_BG} onMouseDown={focusPanel}>
       {/* Session header: label, title fallback and available shortcut letters. */}
       <box height={1} flexShrink={0} paddingLeft={2} paddingRight={2} flexDirection="row" gap={1}>
         <text fg={theme.text.base} attributes={TextAttributes.BOLD} wrapMode="none">
@@ -904,20 +898,18 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
                         {/* Indent guides preserve tree depth on every row. */}
                         <Index each={row().guides}>
                           {(continues) => (
-                            <text fg={active() ? solidBg(theme) : theme.text.muted} wrapMode="none" flexShrink={0}>
+                            <text fg={active() ? PANE_BG : theme.text.muted} wrapMode="none" flexShrink={0}>
                               {continues() ? "│ " : "  "}
                             </text>
                           )}
                         </Index>
                         {/* Folder or file-type glyph; active rows invert to stay readable on the highlight. */}
-                        <text fg={active() ? solidBg(theme) : icon().color} wrapMode="none" flexShrink={0}>
+                        <text fg={active() ? PANE_BG : icon().color} wrapMode="none" flexShrink={0}>
                           {icon().glyph}{" "}
                         </text>
                         {/* Name uses folder color until the row is selected. */}
                         <text
-                          fg={
-                            active() ? solidBg(theme) : row().dir ? theme.text.action.secondary.base : theme.text.base
-                          }
+                          fg={active() ? PANE_BG : row().dir ? theme.text.action.secondary.base : theme.text.base}
                           attributes={active() ? TextAttributes.BOLD : undefined}
                           wrapMode="none"
                         >
@@ -943,7 +935,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
             paddingLeft={3}
             paddingRight={3}
             paddingTop={1}
-            backgroundColor={solidBg(theme)}
+            backgroundColor={PANE_BG}
           >
             {/* Non-edit view: path header, media/binary fallbacks and text preview. */}
             <Show when={!editing()}>
@@ -1047,8 +1039,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
                   initialValue={file.text}
                   flexGrow={1}
                   minHeight={0}
-                  backgroundColor={solidBg(theme)}
-                  focusedBackgroundColor={solidBg(theme)}
+                  backgroundColor={PANE_BG}
+                  focusedBackgroundColor={PANE_BG}
                   textColor={theme.text.base}
                   focusedTextColor={theme.text.base}
                 />
@@ -1082,7 +1074,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
                 }
                 wrapMode="none"
               >
-                {server.status.status === "connected" ? tr().mcp.connected : tr().mcp.error}
+                ●
               </text>
               <text fg={theme.text.muted} wrapMode="none">
                 {server.name}

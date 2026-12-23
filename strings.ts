@@ -65,11 +65,6 @@ const en = {
   help: {
     title: "Keyboard shortcuts",
   },
-  // MCP server status labels shown next to each server entry.
-  mcp: {
-    connected: "connected",
-    error: "error",
-  },
   // Status banner shown after a successful file save.
   status: {
     saved: "Saved",
@@ -148,11 +143,6 @@ const es: Messages = {
   // Help dialog heading.
   help: {
     title: "Atajos de teclado",
-  },
-  // MCP server status labels shown next to each server entry.
-  mcp: {
-    connected: "conectado",
-    error: "error",
   },
   // Status banner shown after a successful file save.
   status: {

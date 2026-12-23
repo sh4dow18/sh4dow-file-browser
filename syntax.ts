@@ -32,29 +32,21 @@ type ScrollProps = {
 
 // ── Constants ──
 
-// Contrast background for panel areas: the theme may be transparent.
+// Opaque panel background: the theme background may be transparent over the host wallpaper.
 export const PANE_BG = "black"
 
 // ── Public API ──
 
-// Resolve an opaque background: transparent themes would let panel content bleed through.
-export const solidBg = (theme: Plugin.Context["theme"]): string => {
-  if (theme.background.base === "transparent") {
-    return PANE_BG
-  }
-  return theme.background.base
-}
-
 // Build scrollbox styling that keeps panel surfaces opaque and scrollbar colors aligned with the theme.
 export const scrollProps = (theme: Plugin.Context["theme"], content: Record<string, unknown> = {}): ScrollProps => ({
   wrapperOptions: {
-    backgroundColor: solidBg(theme),
+    backgroundColor: PANE_BG,
   },
   viewportOptions: {
-    backgroundColor: solidBg(theme),
+    backgroundColor: PANE_BG,
   },
   contentOptions: {
-    backgroundColor: solidBg(theme),
+    backgroundColor: PANE_BG,
     // Let callers extend content layout, for example flexDirection for row previews.
     ...content,
   },
@@ -63,7 +55,7 @@ export const scrollProps = (theme: Plugin.Context["theme"], content: Record<stri
     showArrows: false,
     height: 1,
     trackOptions: {
-      backgroundColor: solidBg(theme),
+      backgroundColor: PANE_BG,
       foregroundColor: theme.text.action.primary.selected,
     },
   },
@@ -72,7 +64,7 @@ export const scrollProps = (theme: Plugin.Context["theme"], content: Record<stri
     showArrows: false,
     width: 1,
     trackOptions: {
-      backgroundColor: solidBg(theme),
+      backgroundColor: PANE_BG,
       foregroundColor: theme.text.action.primary.selected,
     },
   },
