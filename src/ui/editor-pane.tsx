@@ -1,3 +1,4 @@
+/** @jsxImportSource @opentui/solid */
 import type { JSX } from "@opentui/solid"
 import type { EditorPaneProps } from "../types/components"
 import { PANE_BG } from "./theme"
