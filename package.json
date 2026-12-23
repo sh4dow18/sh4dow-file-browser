@@ -17,12 +17,14 @@
     "solid-js",
     "opentui"
   ],
-  "main": "tui.tsx",
   "files": [
     "tui.tsx",
     "src",
     "tsconfig.json"
   ],
+  "exports": {
+    "./tui": "./tui.tsx"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
