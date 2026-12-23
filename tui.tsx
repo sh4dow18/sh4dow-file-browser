@@ -1,26 +1,21 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
-import { SyntaxStyle, TextAttributes, type NativeResourceOwner, type ScrollBoxRenderable, type TextareaRenderable, type ThemeTokenStyle } from "@opentui/core"
+import { TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
 import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
-import { readdirSync, readFileSync, writeFileSync, appendFileSync, statSync } from "node:fs"
+import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs"
 import { spawn } from "node:child_process"
-import { homedir } from "node:os"
 import path from "node:path"
 import { clampIndex, clipLines, extOf, filetypeFor, flattenTree, isBinaryText, readHead, type TreeEntry, type TreeRow } from "./lib"
+import { handleAsync, logError } from "./logging"
+import { EXTERNAL_EXTS, EXTS, FILE_ICON, FOLDER_ICON, FOLDER_OPEN_ICON, MARKDOWN_EXTS, PHOTO_EXTS, VIDEO_EXTS, iconFor } from "./filetypes"
 import { MESSAGES, type ErrorKey, type Locale } from "./strings"
+import { PANE_BG, createSyntaxStyle, scrollProps } from "./syntax"
 
 const ROUTE = "sh4dow-file-browser"
 
 const OPEN_RETRY_MS = 100
 const OPEN_MAX_ATTEMPTS = 60
-
-const LOG_FILE = path.join(
-  process.env.XDG_DATA_HOME ?? path.join(homedir(), ".local", "share"),
-  "opencode",
-  "log",
-  "opencode.log",
-)
 
 const IGNORED = new Set([
   "node_modules",
@@ -44,229 +39,8 @@ const PREVIEW_BYTES = 256 * 1024
 const EDIT_LIMIT_BYTES = 2 * 1024 * 1024
 const SCROLL_STEP = 4
 
-// Contrast background for panel areas: the theme may be transparent.
-const PANE_BG = "black"
-
-const FOLDER_ICON = "\ue5ff"
-const FOLDER_OPEN_ICON = "\ue5fe"
-const FILE_ICON = "\uf15b"
 
 type Row = TreeRow
-
-type ExtKind = "code" | "data" | "doc" | "external" | "image" | "photo" | "shell" | "video"
-type ExtSpec = { icon?: string; kind?: ExtKind }
-
-const EXTS: Record<string, ExtSpec> = {
-  ts: { icon: "\ue628", kind: "code" },
-  tsx: { icon: "\ue7ba", kind: "code" },
-  js: { icon: "\ue60c", kind: "code" },
-  jsx: { icon: "\ue625", kind: "code" },
-  mjs: { icon: "\ue60c", kind: "code" },
-  cjs: { icon: "\ue60c", kind: "code" },
-  json: { icon: "\ue60b", kind: "data" },
-  jsonc: { icon: "\ue60b", kind: "data" },
-  md: { icon: "\uf48a", kind: "doc" },
-  mdx: { icon: "\uf48a", kind: "doc" },
-  markdown: { kind: "doc" },
-  yaml: { icon: "\ue8eb", kind: "data" },
-  yml: { icon: "\ue8eb", kind: "data" },
-  toml: { icon: "\ue6b2", kind: "data" },
-  ini: { icon: "\ue615", kind: "data" },
-  sh: { icon: "\ue795", kind: "shell" },
-  bash: { icon: "\ue760", kind: "shell" },
-  zsh: { icon: "\ue795", kind: "shell" },
-  ps1: { icon: "\u{f0a0a}", kind: "shell" },
-  py: { icon: "\ue606" },
-  rs: { icon: "\ue68b" },
-  go: { icon: "\ue627" },
-  html: { icon: "\ue736" },
-  htm: { icon: "\ue60e" },
-  css: { icon: "\ue6b8" },
-  scss: { icon: "\ue603" },
-  sql: { icon: "\ue706" },
-  c: { icon: "\ue61e" },
-  h: { icon: "\uf0fd" },
-  cpp: { icon: "\ue61d" },
-  cc: { icon: "\ue61d" },
-  hpp: { icon: "\uf0fd" },
-  java: { icon: "\ue738" },
-  kt: { icon: "\ue634" },
-  lua: { icon: "\ue620" },
-  php: { icon: "\ue608" },
-  rb: { icon: "\ue791" },
-  swift: { icon: "\ue755" },
-  xml: { icon: "\u{f05c0}" },
-  png: { icon: "\ue60d", kind: "photo" },
-  jpg: { icon: "\ue60d", kind: "photo" },
-  jpeg: { icon: "\ue60d", kind: "photo" },
-  gif: { icon: "\ue60d", kind: "photo" },
-  webp: { icon: "\ue60d", kind: "photo" },
-  svg: { icon: "\u{f0721}", kind: "image" },
-  ico: { icon: "\ue60d", kind: "image" },
-  bmp: { icon: "\ue60d", kind: "image" },
-  lock: { icon: "\ue672" },
-  txt: { icon: "\u{f0219}" },
-  pdf: { icon: "\ueaeb", kind: "external" },
-  mp4: { icon: "\uf03d", kind: "video" },
-  mkv: { icon: "\uf03d", kind: "video" },
-  mov: { icon: "\uf03d", kind: "video" },
-  avi: { icon: "\uf03d", kind: "video" },
-  webm: { icon: "\uf03d", kind: "video" },
-  m4v: { icon: "\uf03d", kind: "video" },
-  wmv: { icon: "\uf03d", kind: "video" },
-  flv: { icon: "\uf03d", kind: "video" },
-  mpg: { icon: "\uf03d", kind: "video" },
-  mpeg: { icon: "\uf03d", kind: "video" },
-  ogv: { icon: "\uf03d", kind: "video" },
-  "3gp": { icon: "\uf03d", kind: "video" },
-  doc: { icon: "\uf1c2", kind: "external" },
-  docx: { icon: "\uf1c2", kind: "external" },
-  odt: { icon: "\uf1c2", kind: "external" },
-  rtf: { icon: "\uf1c2", kind: "external" },
-  xls: { icon: "\uf1c3", kind: "external" },
-  xlsx: { icon: "\uf1c3", kind: "external" },
-  ods: { icon: "\uf1c3", kind: "external" },
-  ppt: { icon: "\uf1c4", kind: "external" },
-  pptx: { icon: "\uf1c4", kind: "external" },
-  odp: { icon: "\uf1c4", kind: "external" },
-  epub: { icon: "\uf02d", kind: "external" },
-  zip: { icon: "\uf410" },
-  log: { icon: "\u{f0331}" },
-  makefile: { icon: "\ue779" },
-}
-
-const extsOfKind = (...kinds: ExtKind[]) =>
-  new Set(
-    Object.entries(EXTS)
-      .filter(([, spec]) => spec.kind !== undefined && kinds.includes(spec.kind))
-      .map(([ext]) => ext),
-  )
-
-const PHOTO_EXTS = extsOfKind("photo")
-const VIDEO_EXTS = extsOfKind("video")
-const EXTERNAL_EXTS = extsOfKind("external")
-const MARKDOWN_EXTS = extsOfKind("doc")
-
-function iconFor(row: Row, open: boolean, theme: Plugin.Context["theme"]) {
-  if (row.dir) return { glyph: open ? FOLDER_OPEN_ICON : FOLDER_ICON, color: theme.text.action.secondary.base }
-  const spec = EXTS[extOf(row.name)]
-  const glyph = spec?.icon ?? FILE_ICON
-  switch (spec?.kind) {
-    case "doc":
-      return { glyph, color: theme.markdown.link }
-    case "code":
-      return { glyph, color: theme.syntax.function }
-    case "data":
-      return { glyph, color: theme.syntax.number }
-    case "shell":
-      return { glyph, color: theme.syntax.string }
-    case "image":
-    case "photo":
-      return { glyph, color: theme.syntax.type }
-    default:
-      return { glyph, color: theme.text.muted }
-  }
-}
-
-const scrollProps = (theme: Plugin.Context["theme"], content: Record<string, unknown> = {}) => ({
-  wrapperOptions: { backgroundColor: PANE_BG },
-  viewportOptions: { backgroundColor: PANE_BG },
-  contentOptions: { backgroundColor: PANE_BG, ...content },
-  horizontalScrollbarOptions: {
-    showArrows: false,
-    height: 1,
-    trackOptions: { backgroundColor: PANE_BG, foregroundColor: theme.text.action.primary.selected },
-  },
-  verticalScrollbarOptions: {
-    showArrows: false,
-    width: 1,
-    trackOptions: { backgroundColor: PANE_BG, foregroundColor: theme.text.action.primary.selected },
-  },
-})
-
-function createSyntaxStyle(theme: Plugin.Context["theme"], owner: NativeResourceOwner) {
-  const rule = (
-    scope: string[],
-    foreground: string,
-    extra: Omit<ThemeTokenStyle["style"], "foreground" | "background"> = {},
-  ): ThemeTokenStyle => ({
-    scope,
-    style: { foreground, ...extra },
-  })
-  const syntax = theme.syntax
-  const markdown = theme.markdown
-  const feedback = theme.text.feedback
-  const rules = [
-    rule(["default"], theme.text.base),
-    rule(["comment", "comment.documentation"], syntax.comment, { italic: true }),
-    rule(["string", "symbol", "character", "character.special"], syntax.string),
-    rule(["number", "boolean", "constant", "float"], syntax.number),
-    rule(["keyword", "keyword.return", "keyword.conditional", "keyword.repeat", "keyword.coroutine"], syntax.keyword, {
-      italic: true,
-    }),
-    rule(["keyword.type"], syntax.type, { bold: true, italic: true }),
-    rule(["keyword.function", "function.method", "function", "constructor"], syntax.function),
-    rule(["keyword.import", "string.escape", "string.regexp", "tag.attribute", "keyword.export"], syntax.keyword),
-    rule(["operator", "keyword.operator", "punctuation.delimiter"], syntax.operator),
-    rule(["variable", "variable.parameter", "property", "parameter", "field"], syntax.variable),
-    rule(["variable.member", "function.method.call", "function.call"], syntax.function),
-    rule(["type", "module", "class", "namespace"], syntax.type),
-    rule(["punctuation", "punctuation.bracket"], syntax.punctuation),
-    rule(
-      ["variable.builtin", "type.builtin", "function.builtin", "constant.builtin", "variable.super", "tag"],
-      feedback.error.base,
-    ),
-    rule(["attribute", "annotation"], feedback.warning.base),
-    rule(["comment.error"], feedback.error.base, { bold: true, italic: true }),
-    rule(["comment.warning"], feedback.warning.base, { bold: true, italic: true }),
-    rule(["comment.todo", "comment.note"], feedback.info.base, { bold: true, italic: true }),
-    rule(["error"], feedback.error.base, { bold: true }),
-    rule(
-      [
-        "markup.heading",
-        "markup.heading.1",
-        "markup.heading.2",
-        "markup.heading.3",
-        "markup.heading.4",
-        "markup.heading.5",
-        "markup.heading.6",
-      ],
-      markdown.heading,
-      { bold: true },
-    ),
-    rule(["markup.bold", "markup.strong"], markdown.strong, { bold: true }),
-    rule(["markup.italic"], markdown.emphasis, { italic: true }),
-    rule(["markup.quote"], markdown.blockQuote, { italic: true }),
-    rule(["markup.raw", "markup.raw.block"], markdown.code),
-    rule(["markup.link", "markup.link.url", "string.special.url"], markdown.link, { underline: true }),
-    rule(["markup.list"], markdown.listItem),
-    rule(["debug"], theme.text.muted),
-  ]
-  return SyntaxStyle.fromTheme(rules, owner)
-}
-
-type Result<T> = { ok: true; value: T } | { ok: false }
-
-const logError = (level: "error" | "warn" | "info", actionName: string, error: unknown) => {
-  const detail = (error instanceof Error ? `${error.name}: ${error.message}` : String(error))
-    .replace(/[\r\n"]+/g, " ")
-    .slice(0, 300)
-  const line = `timestamp=${new Date().toISOString()} level=${level.toUpperCase()} message="sh4dow-file-browser ${actionName}" error="${detail}"\n`
-  try {
-    appendFileSync(LOG_FILE, line)
-  } catch {
-    // Logging must never break the TUI.
-  }
-}
-
-const handleAsync = <T,>(fn: () => T, actionName: string): Result<T> => {
-  try {
-    return { ok: true, value: fn() }
-  } catch (error) {
-    logError("error", actionName, error)
-    return { ok: false }
-  }
-}
 
 interface Controller {
   enabled: () => boolean
