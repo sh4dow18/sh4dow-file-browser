@@ -1,5 +1,5 @@
-import { SyntaxStyle, type NativeResourceOwner, type ThemeTokenStyle } from "@opentui/core"
 import type { Plugin } from "@opencode/plugin/tui"
+import { type NativeResourceOwner, SyntaxStyle, type ThemeTokenStyle } from "@opentui/core"
 
 // Contrast background for panel areas: the theme may be transparent.
 export const PANE_BG = "black"

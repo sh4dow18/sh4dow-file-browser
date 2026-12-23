@@ -23,7 +23,8 @@ describe("clampIndex", () => {
 
 describe("clipLines", () => {
   it("keeps short text intact", () => expect(clipLines("a\nb", 5, 10)).toEqual({ text: "a\nb", total: 2 }))
-  it("truncates lines and still counts all", () => expect(clipLines("1\n2\n3", 2, 10)).toEqual({ text: "1\n2", total: 3 }))
+  it("truncates lines and still counts all", () =>
+    expect(clipLines("1\n2\n3", 2, 10)).toEqual({ text: "1\n2", total: 3 }))
   it("cuts long lines with an ellipsis", () => expect(clipLines("abcdef", 1, 3)).toEqual({ text: "abc…", total: 1 }))
   it("normalizes CRLF", () => expect(clipLines("a\r\nb", 5, 10).text).toBe("a\nb"))
 })
@@ -62,7 +63,11 @@ describe("flattenTree", () => {
   })
   it("does not draw a guide under a last-child dir", () => {
     const dir = path.join("root", "last")
-    const rows = flattenTree("root", { root: entries(["last", true]), [dir]: entries(["in.ts", false]) }, new Set([dir]))
+    const rows = flattenTree(
+      "root",
+      { root: entries(["last", true]), [dir]: entries(["in.ts", false]) },
+      new Set([dir]),
+    )
     expect(rows[1]?.guides).toEqual([false])
   })
   it("treats a missing dir listing as empty", () => {

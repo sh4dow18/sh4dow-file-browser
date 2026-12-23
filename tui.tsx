@@ -1,16 +1,37 @@
 /** @jsxImportSource @opentui/solid */
+
+import { spawn } from "node:child_process"
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import path from "node:path"
 import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
-import { TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
-import { For, Index, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js"
-import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs"
-import { spawn } from "node:child_process"
-import path from "node:path"
-import { clampIndex, clipLines, extOf, filetypeFor, flattenTree, isBinaryText, readHead, type TreeEntry, type TreeRow } from "./lib"
+import { type ScrollBoxRenderable, TextAttributes, type TextareaRenderable } from "@opentui/core"
+import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, Show } from "solid-js"
+import {
+  EXTERNAL_EXTS,
+  EXTS,
+  FILE_ICON,
+  FOLDER_ICON,
+  FOLDER_OPEN_ICON,
+  iconFor,
+  MARKDOWN_EXTS,
+  PHOTO_EXTS,
+  VIDEO_EXTS,
+} from "./filetypes"
+import {
+  clampIndex,
+  clipLines,
+  extOf,
+  filetypeFor,
+  flattenTree,
+  isBinaryText,
+  readHead,
+  type TreeEntry,
+  type TreeRow,
+} from "./lib"
 import { handleAsync, logError } from "./logging"
-import { EXTERNAL_EXTS, EXTS, FILE_ICON, FOLDER_ICON, FOLDER_OPEN_ICON, MARKDOWN_EXTS, PHOTO_EXTS, VIDEO_EXTS, iconFor } from "./filetypes"
-import { MESSAGES, type ErrorKey, type Locale } from "./strings"
-import { PANE_BG, createSyntaxStyle, scrollProps } from "./syntax"
+import { type ErrorKey, type Locale, MESSAGES } from "./strings"
+import { createSyntaxStyle, PANE_BG, scrollProps } from "./syntax"
 
 const ROUTE = "sh4dow-file-browser"
 
@@ -38,7 +59,6 @@ const PREVIEW_COLS = 400
 const PREVIEW_BYTES = 256 * 1024
 const EDIT_LIMIT_BYTES = 2 * 1024 * 1024
 const SCROLL_STEP = 4
-
 
 type Row = TreeRow
 
@@ -88,7 +108,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
   const [storedLanguage, updateLanguage] = context.storage.memory<{ locale: Locale }>("language", {
     initial: { locale: "en" },
   })
-  createEffect(on(() => storedLanguage.locale, (locale) => setLanguage(locale)))
+  createEffect(
+    on(
+      () => storedLanguage.locale,
+      (locale) => setLanguage(locale),
+    ),
+  )
 
   const toggleLanguage = () => {
     const next: Locale = language() === "en" ? "es" : "en"
@@ -245,7 +270,15 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
 
   const toggleFiles = () => {
     const opening = !filesOpen()
-    if (!handleAsync(() => updateLayout((draft) => { draft.open = opening }), "Layout.toggle").ok) {
+    if (
+      !handleAsync(
+        () =>
+          updateLayout((draft) => {
+            draft.open = opening
+          }),
+        "Layout.toggle",
+      ).ok
+    ) {
       reportError("Layout.toggle")
       return
     }
@@ -390,7 +423,13 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
       enabled: () => isMarkdown(selected()),
       run: () => setMarkdownPreview((value) => !value),
     },
-    { id: "sh4dow-file-browser.open-external", title: t().commands.openExternal, bind: "o", enabled: () => selectedImage() || selectedVideo() || selectedExternal(), run: openExternally },
+    {
+      id: "sh4dow-file-browser.open-external",
+      title: t().commands.openExternal,
+      bind: "o",
+      enabled: () => selectedImage() || selectedVideo() || selectedExternal(),
+      run: openExternally,
+    },
     { id: "sh4dow-file-browser.files", title: t().commands.files, bind: "f", run: toggleFiles },
     { id: "sh4dow-file-browser.language", title: t().commands.language, bind: "t", run: toggleLanguage },
     { id: "sh4dow-file-browser.refresh", title: t().commands.refresh, bind: "r", run: refresh },
@@ -416,7 +455,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
     const scroll = listScroll
     if (!scroll) return
     if (current < scroll.scrollTop) scroll.scrollTo(current)
-    else if (current + 1 > scroll.scrollTop + scroll.viewport.height) scroll.scrollTo(current + 1 - scroll.viewport.height)
+    else if (current + 1 > scroll.scrollTop + scroll.viewport.height)
+      scroll.scrollTo(current + 1 - scroll.viewport.height)
   })
 
   createEffect(() => {
@@ -518,21 +558,11 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
                             </text>
                           )}
                         </Index>
-                        <text
-                          fg={active() ? "black" : icon().color}
-                          wrapMode="none"
-                          flexShrink={0}
-                        >
+                        <text fg={active() ? "black" : icon().color} wrapMode="none" flexShrink={0}>
                           {icon().glyph}{" "}
                         </text>
                         <text
-                          fg={
-                            active()
-                              ? "black"
-                              : row().dir
-                                ? theme.text.action.secondary.base
-                                : theme.text.base
-                          }
+                          fg={active() ? "black" : row().dir ? theme.text.action.secondary.base : theme.text.base}
                           attributes={active() ? TextAttributes.BOLD : undefined}
                           wrapMode="none"
                         >
@@ -559,63 +589,77 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
               backgroundColor={PANE_BG}
             >
               <Show when={!editing()}>
-              <box height={1} flexShrink={0} paddingLeft={1} paddingRight={1} flexDirection="row" gap={1}>
-                <text fg={theme.text.muted} wrapMode="none" truncate flexGrow={1}>
-                  {selected()?.path ?? ""}
-                </text>
-                <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
-                  {preview().note}
-                </text>
-              </box>
-
-              <Show when={selectedImage()}>
-                <image source={selected()?.path ?? ""} fit="fit" flexGrow={1} minHeight={0} />
-              </Show>
-              <Show when={selectedVideo() || selectedExternal()}>
-                <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-                  <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
-                  <text fg={theme.text.muted}>
-                    {selectedVideo() ? t().preview.cannotViewAudio : t().preview.cannotView}
+                <box height={1} flexShrink={0} paddingLeft={1} paddingRight={1} flexDirection="row" gap={1}>
+                  <text fg={theme.text.muted} wrapMode="none" truncate flexGrow={1}>
+                    {selected()?.path ?? ""}
                   </text>
-                  <text fg={theme.text.action.primary.selected} onMouseUp={openExternally}>
-                    {t().preview.openExternal}
+                  <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
+                    {preview().note}
                   </text>
                 </box>
-              </Show>
-              <Show when={!selectedImage() && !selectedVideo() && !selectedExternal() && preview().binary}>
-                <box flexGrow={1} minHeight={0} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-                  <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
-                  <text fg={theme.text.muted}>{t().preview.binaryFile}</text>
-                </box>
-              </Show>
-              <Show when={!selectedImage() && !preview().binary}>
-              <box height={1} flexShrink={0} />
 
-              <scrollbox
-                ref={(element: ScrollBoxRenderable) => (previewScroll = element)}
-                flexGrow={1}
-                minHeight={0}
-                scrollX
-                scrollY
-                {...scrollProps(theme, { flexDirection: "row" })}
-              >
-                <Show
-                  when={markdownMode()}
-                  fallback={
-                    <code
-                      content={preview().text}
-                      filetype={filetypeFor(selected()?.name ?? "")}
-                      syntaxStyle={syntax}
-                      width={previewWidth()}
-                      wrapMode="none"
-                      conceal={false}
-                    />
-                  }
-                >
-                  <markdown content={preview().text} syntaxStyle={syntax} flexGrow={1} />
+                <Show when={selectedImage()}>
+                  <image source={selected()?.path ?? ""} fit="fit" flexGrow={1} minHeight={0} />
                 </Show>
-              </scrollbox>
-              </Show>
+                <Show when={selectedVideo() || selectedExternal()}>
+                  <box
+                    flexGrow={1}
+                    minHeight={0}
+                    alignItems="center"
+                    justifyContent="center"
+                    flexDirection="column"
+                    gap={1}
+                  >
+                    <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
+                    <text fg={theme.text.muted}>
+                      {selectedVideo() ? t().preview.cannotViewAudio : t().preview.cannotView}
+                    </text>
+                    <text fg={theme.text.action.primary.selected} onMouseUp={openExternally}>
+                      {t().preview.openExternal}
+                    </text>
+                  </box>
+                </Show>
+                <Show when={!selectedImage() && !selectedVideo() && !selectedExternal() && preview().binary}>
+                  <box
+                    flexGrow={1}
+                    minHeight={0}
+                    alignItems="center"
+                    justifyContent="center"
+                    flexDirection="column"
+                    gap={1}
+                  >
+                    <TypeIcon path={selected()?.path ?? ""} color={theme.text.muted} />
+                    <text fg={theme.text.muted}>{t().preview.binaryFile}</text>
+                  </box>
+                </Show>
+                <Show when={!selectedImage() && !preview().binary}>
+                  <box height={1} flexShrink={0} />
+
+                  <scrollbox
+                    ref={(element: ScrollBoxRenderable) => (previewScroll = element)}
+                    flexGrow={1}
+                    minHeight={0}
+                    scrollX
+                    scrollY
+                    {...scrollProps(theme, { flexDirection: "row" })}
+                  >
+                    <Show
+                      when={markdownMode()}
+                      fallback={
+                        <code
+                          content={preview().text}
+                          filetype={filetypeFor(selected()?.name ?? "")}
+                          syntaxStyle={syntax}
+                          width={previewWidth()}
+                          wrapMode="none"
+                          conceal={false}
+                        />
+                      }
+                    >
+                      <markdown content={preview().text} syntaxStyle={syntax} flexGrow={1} />
+                    </Show>
+                  </scrollbox>
+                </Show>
               </Show>
               <Show when={editing()} keyed>
                 {(file) => (
