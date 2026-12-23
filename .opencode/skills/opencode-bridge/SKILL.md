@@ -5,7 +5,7 @@ license: MIT
 compatibility: opencode
 ---
 # OpenCode Bridge — plugin API calls, commands, and listeners
-This skill covers ONLY the bridge between `tui.tsx` and the OpenCode host: `Plugin.define({ id, setup(context) })` with `context.ui`, `context.keymap`, `context.data`, and `context.storage`. It does NOT cover the fs pipeline or styling.
+This skill covers ONLY the bridge between the `tui.tsx` entry and the OpenCode host: `Plugin.define({ id, setup(context) })` with `context.ui`, `context.keymap`, `context.data`, and `context.storage`. It does NOT cover the fs pipeline or styling.
 ## Order
 1. Short operation vs long work: quick actions (open/close panel, toggle a dir, read a file, save, open externally) run directly from the command handler. Heavy work (recursive walk of a large tree, large preview, batched IO) starts async, returns immediately so keys stay responsive, and reports progress/result through the controller into the status line. Never block a keymap handler with a long operation.
 2. Keymap: `context.keymap.layer(factory)` returns `{ priority, enabled, commands }`; each command declares `bind`, `run`, `enabled` (plus `mode: "global"` on the global layer). Panel layer: priority 120, enabled while `panel.focused`. Global layer: `<leader>s` opening the panel with `mode: "global"` and `enabled` only when the panel is not current. Commands only delegate to controller/services.

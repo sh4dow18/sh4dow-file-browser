@@ -13,7 +13,7 @@ This skill covers ONLY accessibility of the TUI panel. It does NOT cover copy, t
 4. Dialog/confirm states (e.g. overwrite): keys stay captured by the panel layer, Escape closes, cancel returns focus to the row that opened it.
 5. Contrast: use `context.theme` tokens only (`text.base`, `text.muted`, `text.action.primary.selected`, `background.base`, `background.raised.base`, `background.raised.max`, `feedback.success`, `feedback.error`). Never hardcode colors.
 6. Never communicate by color alone: every state (loading, saved, error, empty, editing) has a text label rendered with `text` in addition to color. Accepted exception: the MCP footer dot (`●` green connected / red error) is a compact indicator next to the server name.
-7. Async: loading and results are announced in one status line (`text`) with localized wording from `strings.ts` (English default, Spanish with the language key: `"Saving…"`, `"Saved"`, `"Could not open the file"`), not by a transient color change.
+7. Async: loading and results are announced in one status line (`text`) with localized wording from `src/strings/` (English default, Spanish with the language key: `"Saving…"`, `"Saved"`, `"Could not open the file"`), not by a transient color change.
 8. Layout: keep the status line and the focused row visible at narrow and short terminal sizes; nothing essential may be clipped. Only use renderable components: `box`, `text`, `scrollbox`, `image`, `code`, `markdown`, `textarea`.
 ## Checklist
 - [ ] Walk the panel with keyboard only: open, navigate, expand, preview, edit, save, close.

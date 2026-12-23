@@ -1,37 +1,7 @@
 import type { Plugin } from "@opencode/plugin/tui"
-// ── Types ──
-// Scrollbar track colors resolved from the theme.
-type ScrollbarTrackOptions = {
-  backgroundColor: string
-  foregroundColor: string
-}
-// Full scrollbox styling bundle consumed by every scrollable pane.
-type ScrollProps = {
-  wrapperOptions: {
-    backgroundColor: string
-  }
-  viewportOptions: {
-    backgroundColor: string
-  }
-  contentOptions: {
-    backgroundColor: string
-    [key: string]: unknown
-  }
-  horizontalScrollbarOptions: {
-    showArrows: boolean
-    height: number
-    trackOptions: ScrollbarTrackOptions
-  }
-  verticalScrollbarOptions: {
-    showArrows: boolean
-    width: number
-    trackOptions: ScrollbarTrackOptions
-  }
-}
-// ── Constants ──
+import type { ScrollProps } from "../types/theme"
 // Opaque panel background: the theme background may be transparent over the host wallpaper.
 export const PANE_BG = "black"
-// ── Public API ──
 // Build scrollbox styling that keeps panel surfaces opaque and scrollbar colors aligned with the theme.
 export const scrollProps = (theme: Plugin.Context["theme"], content: Record<string, unknown> = {}): ScrollProps => ({
   wrapperOptions: {

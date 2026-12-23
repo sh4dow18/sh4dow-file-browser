@@ -22,7 +22,7 @@ This skill covers ONLY visual styling of the TUI panel. It does NOT cover compon
 - WRONG: `#ff0000` for errors -> `feedback.error`.
 - WRONG: a second row component copying styles instead of reusing the shared row helper.
 ## Verification
-- `grep` color literals in `tui.tsx`: only the documented black fallback for transparent backgrounds may remain; any other literal needs a review justification.
+- `grep` color literals in `src/`: only the documented black fallback (`PANE_BG` in `src/ui/theme.ts`) for transparent backgrounds may remain; any other literal needs a review justification.
 - Manual TUI test in the available themes: panel, selection, preview, syntax, success/error status stay legible.
 - `C:\Users\ramgi\.local\share\opencode\log\opencode.log`: no setup or render errors after the change.
 ## Out of scope

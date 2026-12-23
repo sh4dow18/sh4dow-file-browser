@@ -18,7 +18,7 @@ Scope: audit ONE file (the current one or the path given) and relocate functions
    - `misplaced`: works on a foreign domain without needing the UI. E.g. `readFileSync` inside JSX, a keymap command doing file IO, theme lookups inside IO.
    - `mixed`: does both -> split; UI stays, data logic moves to a helper.
 3. Move, never copy: update every reference, delete the old definition.
-4. Split the file into modules under the plugin folder (e.g. `services/fs.ts`, `ui/rows.tsx`) only when it meaningfully reduces coupling; otherwise keep `tui.tsx` single-file.
+4. Move misplaced code to its layer under `src/` (e.g. IO to `src/services/`, JSX to `src/ui/`) and keep `tui.tsx` a thin entry.
 5. Verify: `grep` the old name (0 broken references), TUI log without setup/reconciler errors, manual test of the affected flow.
 ## Don't
 - Don't audit more than one file per run unless asked.

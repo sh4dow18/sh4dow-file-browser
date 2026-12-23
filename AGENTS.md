@@ -1,5 +1,5 @@
 # AGENTS.md - sh4dow-file-browser
-Local OpenCode TUI plugin: file explorer with preview, editing and external opening, mounted on the `session.panel` slot. Single file: `tui.tsx`.
+Local OpenCode TUI plugin: file explorer with preview, editing and external opening, mounted on the `session.panel` slot. Entry: `tui.tsx` at the plugin root; all other modules live under `src/` (`types`, `constants`, `lib`, `services`, `strings`, `state`, `ui`).
 ## Stack
 - TypeScript + SolidJS + OpenTUI (`@opentui/solid`, `@opentui/core`), Node APIs (`node:fs`, `node:path`, `node:child_process`).
 - Loaded from `~/.config/opencode/plugins/<name>/tui.tsx`; dependencies are provided by the OpenCode host (`@opencode/plugin/tui`, `@opencode/plugin/tui/context`).
@@ -11,7 +11,8 @@ Local OpenCode TUI plugin: file explorer with preview, editing and external open
 - `Plugin.define({ id: "sh4dow-file-browser", setup(context) })`; `ROUTE = "sh4dow-file-browser"`.
 - `session.panel` slot; panel keymap layer (priority 120, active while `panel.focused`) and global layer (`<leader>s`).
 - Auto-open on `session.viewed` and `session.created` with retries.
-- Module-level controller (`createSignal`) connects the mounted component with the keymap layer.
+- Module-level controller (`createSignal` in `src/state/module.ts`) connects the mounted component with the keymap layer.
+- Layered `src/`: `types` -> `constants` -> `lib` -> `services` -> `strings`/`state` -> `ui`; one-way imports, and `tui.tsx` stays a thin entry.
 ## Conventions
 - Visible UI text is English by default (Spanish available with the `t` key, language persisted in storage); code, branches, commits, PRs, issues and docs in English.
 - Colors and icons from `context.theme`; nothing hardcoded except backgrounds where the theme is `transparent`.

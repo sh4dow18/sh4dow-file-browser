@@ -10,7 +10,7 @@ Trigger phrases: "work issue #X", "take this issue end to end", "run the full is
 ## Order (never skip, never reorder)
 1. **Issue**: generate markdown with `issue-bug` / `issue-feature` / `issue-task` (Objective: `Request content, Suggestions, Local pipeline, Admin/UI, API, Packaging, General`). Create it on GitHub, take the real `#`. Never invent numbers.
 2. **Branch**: from up-to-date `develop` (`git checkout develop && git pull`), create `Type/<issue>-short-description` per `git-flow` (`Feature|Fix|Refactor|Docs`, mandatory scope in commits).
-3. **Implement**: per `AGENTS.md` - everything lives around `tui.tsx`: OpenTUI components, SolidJS state and Node IO separated; the panel only uses the `@opencode/plugin/tui` API. Visible UI text in English by default (Spanish with the `t` key); no hardcoded secrets.
+3. **Implement**: per `AGENTS.md` - everything lives under `src/` around the `tui.tsx` entry: OpenTUI components, SolidJS state and Node IO separated; the panel only uses the `@opencode/plugin/tui` API. Visible UI text in English by default (Spanish with the `t` key); no hardcoded secrets.
 4. **Commits**: `#<issue> type(scope): desc` in lowercase English per `git-flow`. Branch `#` == commit `#` == issue `#`. CI `commitlint.yml` + `branch-lint.yml` block violations.
 5. **PR**: push, open a PR titled exactly = branch name, target `develop`, body per `pr-description`. Never assign Reviewers/Assignees/Labels by hand (`auto-assign.yml` requests/copies them).
 6. **QA**: TUI log without setup/reconciler errors and manual test of the affected flow in the real panel (keys, clicks, files). Report only in project format. `REQUEST_CHANGES` if there are findings. Never approve without explicit authorization.

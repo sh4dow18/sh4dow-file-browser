@@ -20,12 +20,7 @@
   "main": "tui.tsx",
   "files": [
     "tui.tsx",
-    "lib.ts",
-    "files.ts",
-    "logging.ts",
-    "syntax.ts",
-    "filetypes.ts",
-    "strings.ts"
+    "src"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",

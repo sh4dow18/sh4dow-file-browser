@@ -5,7 +5,7 @@ license: MIT
 compatibility: opencode
 ---
 # Plugin Architecture — layer separation only
-This skill covers ONLY layer separation and import direction for `tui.tsx` and optional helper modules under the plugin folder. It does NOT cover formatting, theming, or error copy.
+This skill covers ONLY layer separation and import direction for the `tui.tsx` entry and the modules under `src/`. It does NOT cover formatting, theming, or error copy.
 ## Layers
 - Render components (`SessionSidebar`, `Row`, `TypeIcon`, preview blocks, confirm dialogs): JSX only with real primitives (`box`, `text`, `scrollbox`, `image`, `code`, `textarea`); receive data by props; no fs, no keymap registration, no business logic.
 - State/view model (signals, module-level controller, `expanded`, `dirs`, `index`, `editing`, derived memos): state and derived values; no IO, no JSX.
@@ -16,7 +16,7 @@ This skill covers ONLY layer separation and import direction for `tui.tsx` and o
 ## Direction
 `setup(context)` wiring (slot/panel, data events, keymap) -> state/controller -> services. Lower layers never depend on higher layers: services never import UI or keymap; render components never import fs, path, or child_process; keymap commands never call fs directly. Inside one file, enforce this by function placement and parameter passing.
 ## Barrels and co-location
-- Split files under the plugin folder (`services/fs.ts`, `state/controller.ts`, `ui/rows.tsx`) only when it meaningfully reduces coupling; otherwise keep `tui.tsx` single-file.
+- Place each module in its layer under `src/` (`src/services/`, `src/state/`, `src/ui/`, `src/lib/`, `src/types/`); keep `tui.tsx` a thin entry and split by responsibility instead of growing one file.
 - Co-locate private helpers beside their owner. Each module folder exposes an `index.ts` barrel that re-exports only its public surface; no deep imports into private files.
 ## Naming
 - Components `PascalCase` = function name (`TypeIcon`); controller/state functions `camelCase` (`toggleDir`, `moveSelection`); services as verbs (`readEntry`, `saveFile`, `openExternally`). Route constant `ROUTE = "sh4dow-file-browser"`.

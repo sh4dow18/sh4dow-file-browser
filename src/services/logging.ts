@@ -1,10 +1,7 @@
 import { appendFileSync } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
-// ── Types ──
-// Minimal sync result used to branch on success without exceptions.
-export type Result<T> = { ok: true; value: T } | { ok: false }
-// ── Constants ──
+import type { Result } from "../types/logging"
 // Mirror OpenCode's data directory so plugin errors land beside host logs.
 export const LOG_FILE = path.join(
   process.env.XDG_DATA_HOME ?? path.join(homedir(), ".local", "share"),
@@ -12,7 +9,6 @@ export const LOG_FILE = path.join(
   "log",
   "opencode.log",
 )
-// ── Public API ──
 // Append one normalized error record to the shared OpenCode log.
 export const logError = (level: "error" | "warn" | "info", actionName: string, error: unknown): void => {
   // Normalize Error instances to name/message while still stringifying thrown non-errors.
