@@ -5,6 +5,7 @@ const en = {
   openProject: "(f) Open Project",
   closeProject: "(f) Close Project",
   closePanel: "(q) Close Panel",
+  language: "(t) Change Language",
   hint: {
     save: "(Ctrl + S) Save File",
     edit: "(e) Edit File",
@@ -77,6 +78,7 @@ const es: Messages = {
   openProject: "(f) Abrir Proyecto",
   closeProject: "(f) Cerrar Proyecto",
   closePanel: "(q) Cerrar Panel",
+  language: "(t) Cambiar Lenguaje",
   hint: {
     save: "(Ctrl + S) Guardar Archivo",
     edit: "(e) Editar Archivo",

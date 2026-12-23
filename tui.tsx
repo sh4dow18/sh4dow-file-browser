@@ -680,7 +680,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }) {
           {session()?.title ?? props.panel.sessionID}
         </text>
         <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
-          {filesOpen() ? t().closeProject : t().openProject} {t().closePanel}
+          {filesOpen() ? t().closeProject : t().openProject} {t().closePanel} {t().language}
         </text>
       </box>
 
