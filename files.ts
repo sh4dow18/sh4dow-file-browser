@@ -40,6 +40,29 @@ export const readGitignore = (dir: string): Set<string> => {
   return result.ok ? parseGitignore(result.value) : new Set()
 }
 
+export const readGitBranch = (dir: string): string => {
+  const dotGit = path.join(dir, ".git")
+  // A missing .git is normal for a plain folder; show no branch.
+  if (!existsSync(dotGit)) {
+    return ""
+  }
+  // Worktrees and submodules point HEAD elsewhere through a "gitdir: <path>" file.
+  const head = handleAsync(() => {
+    const gitDir = statSync(dotGit).isDirectory()
+      ? dotGit
+      : path.resolve(dir, readFileSync(dotGit, "utf8").trim().replace(/^gitdir:\s*/, ""))
+    return readFileSync(path.join(gitDir, "HEAD"), "utf8").trim()
+  }, "Project.branch")
+  // Read failures degrade to no branch instead of breaking the header.
+  if (!head.ok) {
+    return ""
+  }
+  // HEAD is "ref: refs/heads/<branch>" on a branch and a raw hash when detached.
+  return head.value.startsWith("ref: refs/heads/")
+    ? head.value.slice("ref: refs/heads/".length)
+    : head.value.slice(0, 7)
+}
+
 export const loadPreview = (filePath: string, limitBytes: number): Result<PreviewSource> =>
   handleAsync(() => {
     // Capture mtime so cached previews can be invalidated when the file changes.

@@ -17,6 +17,7 @@ import {
   loadPreview,
   openPath,
   type PreviewSource,
+  readGitBranch,
   readGitignore,
   readTextLimited,
   saveText,
@@ -212,7 +213,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
 
   // Transient banner under the header for errors and save confirmations.
   const [status, setStatus] = createSignal<Status>()
-  // Memory storage keeps panel open state for this session only; the tree starts collapsed.
+  // Memory storage keeps panel open state for this session only; the project starts closed.
   const [layout, updateLayout] = context.storage.memory<{ open: boolean }>("layout", {
     initial: { open: false },
   })
@@ -240,13 +241,15 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   // ── Derived ──
 
   // Memory layout flag exposed as a readable accessor for JSX and handlers.
-  const filesOpen = (): boolean => layout.open
+  const projectOpen = (): boolean => layout.open
   // Resolve the current session title and location from host data; both stay reactive.
   const session = () => context.data.session.get(props.panel.sessionID)
   // Fall back to the default location while the session is still loading.
   const location = () => session()?.location ?? context.data.location.default()
   // Root directory shown by the tree and project header.
   const root = (): string => location().directory
+  // Current branch of the project root; empty outside a git repository.
+  const branch = createMemo(() => readGitBranch(root()))
 
   // Flatten cached directory listings into the visible rows for the current expansion state.
   const rows = createMemo(() => flattenTree(root(), dirs(), expanded()))
@@ -476,9 +479,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     }
   }
 
-  // Toggle the file tree, persist the layout flag and focus the panel on success.
-  const toggleFiles = (): void => {
-    const opening = !filesOpen()
+  // Toggle the project view, persist the layout flag and focus the panel on success.
+  const toggleProject = (): void => {
+    const opening = !projectOpen()
     // Layout storage is synchronous in memory; failed updates stay in the banner.
     if (
       !handleAsync(
@@ -598,12 +601,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   // Any press inside the panel restores host focus to this panel.
   const focusPanel = (): void => props.panel.focus()
 
-  // Clicking the project header toggles the tree unless an edit buffer is active.
+  // Clicking the project header toggles the project view unless an edit buffer is active.
   const handleHeaderMouseUp = (): void => {
     if (editing()) {
       return
     }
-    toggleFiles()
+    toggleProject()
   }
 
   // Build a row click handler from the Index position and row accessor.
@@ -701,8 +704,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     // Markdown preview and external open are guarded by selection type.
     cmd("markdown", tr().commands.markdown, "m", toggleMarkdownPreview, canPreviewMarkdown),
     cmd("open-external", tr().commands.openExternal, "o", openExternally, canOpenExternally),
-    // Panel-wide actions: tree, language, help, refresh and close.
-    cmd("files", tr().commands.files, "f", toggleFiles),
+    // Panel-wide actions: project, language, help, refresh and close.
+    cmd("files", tr().commands.files, "f", toggleProject),
     cmd("language", tr().commands.language, "t", toggleLanguage),
     cmd("help", tr().commands.help, "?", showHelp),
     cmd("refresh", tr().commands.refresh, "r", refresh),
@@ -811,7 +814,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       height="100%"
       flexDirection="column"
       // Opaque only while the project browser is open; transparent over the host otherwise.
-      backgroundColor={filesOpen() ? PANE_BG : undefined}
+      backgroundColor={projectOpen() ? PANE_BG : undefined}
       onMouseDown={focusPanel}
     >
       {/* Session header: label, title fallback and available shortcut letters. */}
@@ -823,7 +826,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
           {session()?.title ?? props.panel.sessionID}
         </text>
         <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
-          {filesOpen() ? tr().closeProject : tr().openProject} {tr().closePanel} {tr().language}
+          {projectOpen() ? tr().closeProject : tr().openProject} {tr().closePanel} {tr().language}
         </text>
       </box>
 
@@ -842,8 +845,14 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       >
         {/* Folder glyph plus root name; fall back to the full path when the basename is empty. */}
         <text fg={theme.text.action.primary.selected} wrapMode="none">
-          {filesOpen() ? FOLDER_OPEN_ICON : FOLDER_ICON} {baseName(root()) || root()}
+          {projectOpen() ? FOLDER_OPEN_ICON : FOLDER_ICON} {baseName(root()) || root()}
         </text>
+        {/* Current branch sits beside the project name; hidden outside a git repository. */}
+        <Show when={branch()}>
+          <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
+            {branch()}
+          </text>
+        </Show>
         {/* Flexible spacer pushes the hint to the right edge. */}
         <text fg={theme.text.muted} wrapMode="none" flexGrow={1} />
         {/* Context hint changes with selection and edit mode. */}
@@ -870,7 +879,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       {/* Main split: file tree on the left and file preview/editor on the right. */}
       <box flexGrow={1} minHeight={0} flexDirection="row">
         {/* Tree is shown only while the layout flag is open. */}
-        <Show when={filesOpen()}>
+        <Show when={projectOpen()}>
           {/* Tree collapses to 20% while a file preview is open so both panes stay visible. */}
           <scrollbox
             ref={setListScrollRef}
@@ -931,8 +940,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
           </scrollbox>
         </Show>
 
-        {/* Preview pane appears only when the selected row is a file. */}
-        <Show when={selected()?.dir === false}>
+        {/* Preview pane appears only while the project is open and the selected row is a file. */}
+        <Show when={projectOpen() && selected()?.dir === false}>
           <box
             flexGrow={1}
             flexBasis={0}
