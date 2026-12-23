@@ -847,10 +847,10 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
         <text fg={theme.text.action.primary.selected} wrapMode="none">
           {projectOpen() ? FOLDER_OPEN_ICON : FOLDER_ICON} {baseName(root()) || root()}
         </text>
-        {/* Current branch sits beside the project name; hidden outside a git repository. */}
+        {/* Current branch sits beside the project name in parentheses; hidden outside a git repository. */}
         <Show when={branch()}>
           <text fg={theme.text.muted} wrapMode="none" flexShrink={0}>
-            {branch()}
+            ({branch()})
           </text>
         </Show>
         {/* Flexible spacer pushes the hint to the right edge. */}
