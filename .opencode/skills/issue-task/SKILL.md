@@ -5,21 +5,21 @@ license: MIT
 compatibility: opencode
 ---
 
-# Issue Task — markdown copiable, nivel proceso
+# Issue Task — copyable markdown, process level
 
-This skill covers ONLY issue text generation for tasks. It does NOT change code, create branches, or file the issue. Sin templates `.github/` aún: este formato ES el estándar a usar.
+This skill covers ONLY issue text generation for tasks. It does NOT change code, create branches, or file the issue. No `.github/` templates yet: this format IS the standard to use.
 
-## Orden
+## Order
 
-- Input: solo el título. Inferir contenido razonable + contexto repo; nunca inventar scope ajeno.
-- Output: SOLO bloque markdown copiable, sin intro/outro, con EXACTAMENTE estos campos en orden:
+- Input: the title only. Infer reasonable content + repo context; never invent foreign scope.
+- Output: ONLY a copyable markdown block, no intro/outro, with EXACTLY these fields in order:
   `## Descripción`, `## Tareas`, `## Objetivo`, `## Reportado por`.
-- `Descripción`: UN solo párrafo, sin saltos ni listas.
-- `Tareas`: checklist `- [ ] ...` derivado del título.
-- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; marcar solo lo implicado, default `General` si dudoso.
-- Todo español, proceso, sin código/SQL/archivos/secrets.
+- `Descripción`: ONE paragraph, no line breaks or lists.
+- `Tareas`: `- [ ] ...` checklist derived from the title.
+- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; mark only what is implied, default `General` when unsure.
+- All in Spanish, process level, no code/SQL/files/secrets.
 
-## Ejemplo formato
+## Format example
 
 ```md
 ## Descripción
@@ -44,12 +44,12 @@ Centralizar los textos duplicados del panel en un módulo ES.
 _Por definir_
 ```
 
-## Verificación
+## Verification
 
-- 4 secciones exactas, descripción un párrafo, español.
+- 4 exact sections, one-paragraph description, Spanish.
 
 ## Out of scope
 
-- Do NOT commit/push ni llamar GitHub API. Solo markdown.
-- Do NOT definir flujo end-to-end aquí. See `issue-flow`.
-- Do NOT definir rama/commit aquí. See `git-flow`.
+- Do NOT commit/push or call the GitHub API. Markdown only.
+- Do NOT define the end-to-end flow here. See `issue-flow`.
+- Do NOT define branch/commit here. See `git-flow`.

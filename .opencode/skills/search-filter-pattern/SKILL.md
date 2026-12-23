@@ -15,8 +15,8 @@ This skill covers ONLY searching and filtering the file listing in the panel (qu
 - [ ] Debounce ~300ms: input -> `useDebounce(query, 300)` (or a timer cleared with `onCleanup`); never call `fs.readdir` or re-filter per keystroke.
 - [ ] Cancel stale search: keep a `requestId`/version counter incremented on every query or directory change; a pending result applies only when its id still matches. Clear timers and in-flight work in `onCleanup`.
 - [ ] State: query, active filter, and selected index live in local panel signals/controller (TUI has no URL). Persist only what is worth restoring via `context.storage.memory(key, initial)` and reset explicitly when the directory changes.
-- [ ] Loading state: show Spanish text (`"Buscando…"` / `"Cargando…"`) in the panel or status line; never a blank panel.
-- [ ] Empty states in Spanish: zero matches -> `"No hay archivos que coincidan con '<q>'"` plus a hint/action to clear; empty directory -> `"Carpeta vacía"`. Focus stays on the filter input.
+- [ ] Loading state: show localized text (`"Searching…"` / `"Loading…"`, or their Spanish catalog entries) in the panel or status line; never a blank panel.
+- [ ] Empty states localized: zero matches -> `"No files matching '<q>'"` plus a hint/action to clear; empty directory -> `"Empty folder"`. Focus stays on the filter input.
 - [ ] Listing: grid becomes a list of files in `scrollbox` with icon, name, and meta; filtered items derive from a memo. Page large directories with the list contract in `pagination-filtering`.
 - [ ] Selection resets to the first result when the query changes; clearing the query restores the full current listing.
 

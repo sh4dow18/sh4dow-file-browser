@@ -1,34 +1,34 @@
 # AGENTS.md - sh4dow-file-browser
 
-Plugin TUI local de OpenCode: explorador de archivos con preview, edición y apertura externa, montado en el slot `session.panel`. Un solo archivo: `tui.tsx`.
+Local OpenCode TUI plugin: file explorer with preview, editing and external opening, mounted on the `session.panel` slot. Single file: `tui.tsx`.
 
 ## Stack
 
-- TypeScript + SolidJS + OpenTUI (`@opentui/solid`, `@opentui/core`), APIs de Node (`node:fs`, `node:path`, `node:child_process`).
-- Se carga desde `~/.config/opencode/plugins/<nombre>/tui.tsx`; las dependencias las provee el host de OpenCode (`@opencode/plugin/tui`, `@opencode/plugin/tui/context`).
-- Sin build: OpenCode compila el TSX y recarga en caliente al guardar.
+- TypeScript + SolidJS + OpenTUI (`@opentui/solid`, `@opentui/core`), Node APIs (`node:fs`, `node:path`, `node:child_process`).
+- Loaded from `~/.config/opencode/plugins/<name>/tui.tsx`; dependencies are provided by the OpenCode host (`@opencode/plugin/tui`, `@opencode/plugin/tui/context`).
+- No build: OpenCode compiles the TSX and hot-reloads on save.
 
-## Validación
+## Validation
 
-- Tras cada cambio: revisar el log del TUI en `C:\Users\ramgi\.local\share\opencode\log\opencode.log` (`stage=setup` sin error, o el error del reconciler).
-- Probar en el TUI real: panel, teclas y clics (los errores de render solo aparecen en runtime).
+- After every change: check the TUI log at `C:\Users\ramgi\.local\share\opencode\log\opencode.log` (`stage=setup` without error, or the reconciler error).
+- Test in the real TUI: panel, keys and clicks (render errors only show up at runtime).
 
-## Arquitectura
+## Architecture
 
 - `Plugin.define({ id: "sh4dow-file-browser", setup(context) })`; `ROUTE = "sh4dow-file-browser"`.
-- Slot `session.panel`; capa keymap del panel (priority 120, activa si `panel.focused`) y capa global (`<leader>s`).
-- Auto-apertura en `session.viewed` y `session.created` con reintentos.
-- Controller module-level (`createSignal`) conecta el componente montado con la capa keymap.
+- `session.panel` slot; panel keymap layer (priority 120, active while `panel.focused`) and global layer (`<leader>s`).
+- Auto-open on `session.viewed` and `session.created` with retries.
+- Module-level controller (`createSignal`) connects the mounted component with the keymap layer.
 
-## Convenciones
+## Conventions
 
-- Texto visible de la UI en inglés por defecto (español disponible con la tecla `t`, idioma persistido en storage); código, ramas, commits, PRs, issues y docs en inglés.
-- Colores e iconos desde `context.theme`; nada hardcodeado salvo fondos donde el tema es `transparent`.
-- El plugin no debe romper el TUI: cualquier componente inexistente en el renderer lanza error en runtime y cierra el panel.
+- Visible UI text is English by default (Spanish available with the `t` key, language persisted in storage); code, branches, commits, PRs, issues and docs in English.
+- Colors and icons from `context.theme`; nothing hardcoded except backgrounds where the theme is `transparent`.
+- The plugin must not break the TUI: any component missing from the renderer throws at runtime and closes the panel.
 
 ## Git guardrails
 
-- Ramas desde `develop`: `Type/<issue>-short-description`, tipos `Feature|Fix|Refactor|Docs`. Exentas: `main`, `develop`, `release/*`, `hotfix/*`.
-- Commit: `#<issue> <type>(<scope>): <desc>` en inglés minúsculas; tipos `feat|fix|refactor|docs|style|test|chore`; scope obligatorio.
-- PR: título igual al nombre de la rama, base `develop`, cuerpo en inglés. Merges: `develop` 1 aprobación; `main`/`release/*` 2.
-- `develop` es la rama por defecto; `main` recibe checkpoints desde `develop`.
+- Branches from `develop`: `Type/<issue>-short-description`, types `Feature|Fix|Refactor|Docs`. Exempt: `main`, `develop`, `release/*`, `hotfix/*`.
+- Commit: `#<issue> <type>(<scope>): <desc>` in lowercase English; types `feat|fix|refactor|docs|style|test|chore`; scope mandatory.
+- PR: title equal to the branch name, base `develop`, body in English. Merges: `develop` 1 approval; `main`/`release/*` 2.
+- `develop` is the default branch; `main` receives checkpoints from `develop`.

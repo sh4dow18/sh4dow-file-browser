@@ -5,21 +5,21 @@ license: MIT
 compatibility: opencode
 ---
 
-# Issue Feature — markdown copiable, nivel proceso
+# Issue Feature — copyable markdown, process level
 
-This skill covers ONLY issue text generation for features. It does NOT change code, create branches, or file the issue. Sin templates `.github/` aún: este formato ES el estándar a usar.
+This skill covers ONLY issue text generation for features. It does NOT change code, create branches, or file the issue. No `.github/` templates yet: this format IS the standard to use.
 
-## Orden
+## Order
 
-- Input: solo el título. Inferir contenido razonable + contexto repo; nunca inventar scope ajeno.
-- Output: SOLO bloque markdown copiable, sin intro/outro, con EXACTAMENTE estos campos en orden:
+- Input: the title only. Infer reasonable content + repo context; never invent foreign scope.
+- Output: ONLY a copyable markdown block, no intro/outro, with EXACTLY these fields in order:
   `## Historia de Usuario`, `## Descripción`, `## Criterios de Aceptación`, `## Objetivo`, `## Reportado por`, `## Mockups`.
-- `Historia de Usuario`: formato `**Como** [rol]`, `**Quiero** [funcionalidad]`, `**Para** [beneficio]`.
-- `Criterios de Aceptación`: checklist `- [ ] ...` derivado del título.
-- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; marcar solo lo implicado, default `General` si dudoso.
-- `Mockups`: `_N/A_` si no hay. Todo español, proceso, sin código/SQL/archivos/secrets.
+- `Historia de Usuario`: format `**Como** [role]`, `**Quiero** [feature]`, `**Para** [benefit]`.
+- `Criterios de Aceptación`: `- [ ] ...` checklist derived from the title.
+- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; mark only what is implied, default `General` when unsure.
+- `Mockups`: `_N/A_` when there are none. All in Spanish, process level, no code/SQL/files/secrets.
 
-## Ejemplo formato
+## Format example
 
 ```md
 ## Historia de Usuario
@@ -52,12 +52,12 @@ _Por definir_
 _N/A_
 ```
 
-## Verificación
+## Verification
 
-- 6 secciones exactas, historia Como/Quiero/Para, español.
+- 6 exact sections, Como/Quiero/Para story, Spanish.
 
 ## Out of scope
 
-- Do NOT commit/push ni llamar GitHub API. Solo markdown.
-- Do NOT definir flujo end-to-end aquí. See `issue-flow`.
-- Do NOT definir rama/commit aquí. See `git-flow`.
+- Do NOT commit/push or call the GitHub API. Markdown only.
+- Do NOT define the end-to-end flow here. See `issue-flow`.
+- Do NOT define branch/commit here. See `git-flow`.

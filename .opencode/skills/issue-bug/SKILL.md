@@ -5,22 +5,22 @@ license: MIT
 compatibility: opencode
 ---
 
-# Issue Bug — markdown copiable, nivel proceso
+# Issue Bug — copyable markdown, process level
 
-This skill covers ONLY issue text generation for bugs. It does NOT change code, create branches, or file the issue. Sin templates `.github/` aún: este formato ES el estándar a usar.
+This skill covers ONLY issue text generation for bugs. It does NOT change code, create branches, or file the issue. No `.github/` templates yet: this format IS the standard to use.
 
-## Orden
+## Order
 
-- Input: solo el título. Inferir contenido razonable + contexto repo; nunca inventar scope ajeno.
-- Output: SOLO bloque markdown copiable, sin intro/outro, con EXACTAMENTE estos campos en orden:
+- Input: the title only. Infer reasonable content + repo context; never invent foreign scope.
+- Output: ONLY a copyable markdown block, no intro/outro, with EXACTLY these fields in order:
   `## Descripción`, `## Pasos para reproducir`, `## Comportamiento esperado`, `## Comportamiento actual`, `## Objetivo`, `## Reportado por`, `## Capturas`.
-- `Pasos para reproducir`: lista numerada empezando `1. Ir a '...'`.
-- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; marcar solo lo implicado, default `General` si dudoso.
-- `Reportado por`: dejar sin marcar salvo indicación.
-- `Capturas`: `_Agregar evidencia_` si no hay.
-- Todo en español, nivel proceso (qué ve el usuario), sin method names, sin SQL, sin listas de archivos, sin secretos/IPs.
+- `Pasos para reproducir`: numbered list starting `1. Ir a '...'`.
+- `Objetivo`: checkboxes `File Explorer, Preview, Editor, Keymap, Session Panel, Auto-open, Theming/Icons, General`; mark only what is implied, default `General` when unsure.
+- `Reportado por`: leave unchecked unless indicated.
+- `Capturas`: `_Agregar evidencia_` when there are none.
+- All in Spanish, process level (what the user sees), no method names, no SQL, no file lists, no secrets/IPs.
 
-## Ejemplo formato
+## Format example
 
 ```md
 ## Descripción
@@ -54,12 +54,12 @@ _Por definir_
 _Agregar evidencia_
 ```
 
-## Verificación
+## Verification
 
-- 7 secciones exactas, español, sin código/secrets.
+- 7 exact sections, Spanish, no code/secrets.
 
 ## Out of scope
 
-- Do NOT commit/push ni llamar GitHub API. Solo markdown.
-- Do NOT definir flujo end-to-end aquí. See `issue-flow`.
-- Do NOT definir rama/commit aquí. See `git-flow`.
+- Do NOT commit/push or call the GitHub API. Markdown only.
+- Do NOT define the end-to-end flow here. See `issue-flow`.
+- Do NOT define branch/commit here. See `git-flow`.

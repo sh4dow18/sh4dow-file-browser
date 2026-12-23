@@ -9,16 +9,16 @@ compatibility: opencode
 
 This skill covers ONLY PR text generation. It does NOT change code, run builds, or decide branch names.
 
-## Orden
+## Order
 
-- Base: diff rama actual vs `develop` (`git status`, `git diff`, `git log --oneline -10`). Nunca inventar cambios.
-- Output: SOLO bloque markdown copiable con:
+- Base: current branch diff vs `develop` (`git status`, `git diff`, `git log --oneline -10`). Never invent changes.
+- Output: ONLY a copyable markdown block with:
   `# Pull Request`, `## Historia de Usuario (Como/Quiero/Para)`, `## Descripcion`, `## Cambios realizados`, `## Como probar`, `## Criterios de Aceptacion`, `## Capturas (si aplica)`.
-- Nivel proceso, NO técnico: describir qué puede hacer ahora el visitante y cómo fluye (player offline, descargas, login, catálogo). Sin method names, sin SQL, sin listas de archivos salvo necesario para probar.
-- Target `develop` salvo `develop->main` o `main->release/*` checkpoint. Título vive en `git-flow`; este skill solo escribe el body.
-- Ramas `Docs/*`: body solo acepta cambios `docs:`.
+- Process level, NOT technical: describe what the visitor can do now and how it flows (offline player, downloads, login, catalog). No method names, no SQL, no file lists except what is needed to test.
+- Target `develop` except `develop->main` or `main->release/*` checkpoint. The title lives in `git-flow`; this skill only writes the body.
+- `Docs/*` branches: the body only accepts `docs:` changes.
 
-## Ejemplo formato
+## Format example
 
 ```md
 # Pull Request
@@ -49,12 +49,12 @@ La página /downloads ahora lista y reproduce contenido descargado sin conexión
 _Agregar evidencia_
 ```
 
-## Verificación
+## Verification
 
-- 7 secciones, español, refleja diff real contra `develop`, sin secrets.
+- 7 sections, Spanish, reflects the real diff against `develop`, no secrets.
 
 ## Out of scope
 
-- Do NOT commit/push aquí. Solo markdown.
-- Do NOT incluir secrets, connection strings o IPs.
-- Do NOT definir branch naming aquí. See `git-flow`.
+- Do NOT commit/push here. Markdown only.
+- Do NOT include secrets, connection strings or IPs.
+- Do NOT define branch naming here. See `git-flow`.
