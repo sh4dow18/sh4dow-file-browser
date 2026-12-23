@@ -1,13 +1,12 @@
 import { closeSync, fstatSync, openSync, readSync } from "node:fs"
 import path from "node:path"
-
 // ── Types ──
-
+// One directory entry as returned by the fs listing.
 export type TreeEntry = {
   name: string
   dir: boolean
 }
-
+// Flattened row rendered by the tree, with depth and guide columns.
 export type TreeRow = {
   path: string
   name: string
@@ -15,9 +14,7 @@ export type TreeRow = {
   dir: boolean
   guides: boolean[]
 }
-
 // ── Constants ──
-
 // Maps file extensions to the language names expected by the preview highlighter.
 const filetypesByExtension: Record<string, string> = {
   ts: "typescript",
@@ -59,22 +56,17 @@ const filetypesByExtension: Record<string, string> = {
   swift: "swift",
   xml: "xml",
 }
-
 // ── Public API ──
-
 // Extension without the leading dot, lowercased so lookups stay case-insensitive.
 export const extOf = (name: string): string => path.extname(name).slice(1).toLowerCase()
-
+// Path helpers used by the tree rows and the project header.
 export const baseName = (target: string): string => path.basename(target)
-
 export const parentOf = (target: string): string => path.dirname(target)
-
 // Unknown extensions fall back to plain text so preview never requests a missing grammar.
 export const filetypeFor = (name: string): string => filetypesByExtension[extOf(name)] ?? "text"
-
 // Clamp between zero and the last valid index; empty lists collapse to zero to keep selections valid.
 export const clampIndex = (index: number, total: number): number => Math.max(0, Math.min(index, total - 1))
-
+// Clip a text block to a visible window of lines and columns.
 export const clipLines = (text: string, maxLines: number, maxCols: number): { text: string; total: number } => {
   // Split on both line endings so Windows files clip the same way as Unix ones.
   const allLines = text.split(/\r?\n/)
@@ -88,10 +80,9 @@ export const clipLines = (text: string, maxLines: number, maxCols: number): { te
     total: allLines.length,
   }
 }
-
 // NUL bytes are the cheap heuristic for binary content that must not render as text.
 export const isBinaryText = (text: string): boolean => text.includes("\0")
-
+// Flatten cached directory listings into the visible rows for the current expansion state.
 export const flattenTree = (
   root: string,
   dirs: Record<string, TreeEntry[]>,
@@ -102,7 +93,7 @@ export const flattenTree = (
   walkTree(root, 0, [], dirs, expanded, rows)
   return rows
 }
-
+// Read a bounded head of a file as UTF-8 text.
 export const readHead = (filePath: string, limitBytes: number): { text: string; truncated: boolean } => {
   const descriptor = openSync(filePath, "r")
   try {
@@ -123,7 +114,7 @@ export const readHead = (filePath: string, limitBytes: number): { text: string; 
     closeSync(descriptor)
   }
 }
-
+// Collect plain ignored names from a .gitignore body.
 export const parseGitignore = (text: string): Set<string> => {
   const names = new Set<string>()
   // Split on LF only; trim handles any CR left from CRLF line endings.
@@ -138,9 +129,7 @@ export const parseGitignore = (text: string): Set<string> => {
   }
   return names
 }
-
 // ── Private helpers ──
-
 // Recursive walk shared by flattenTree; parentGuides carries connector state for the current depth.
 function walkTree(
   dir: string,

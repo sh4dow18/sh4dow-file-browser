@@ -64,6 +64,7 @@ Self-contained checklist for JSX files. Do NOT change behavior, only structure a
 ## 8. Comments
 
 - English line by line, per `ts-format`, including inside handlers and JSX blocks that are not obvious.
+- No blank lines in JSX either: separate blocks with `{/* Comment */}` or section comments instead of empty lines.
 
 ## 9. Cleanup and verify
 

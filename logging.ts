@@ -1,13 +1,10 @@
 import { appendFileSync } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
-
 // ── Types ──
-
+// Minimal sync result used to branch on success without exceptions.
 export type Result<T> = { ok: true; value: T } | { ok: false }
-
 // ── Constants ──
-
 // Mirror OpenCode's data directory so plugin errors land beside host logs.
 export const LOG_FILE = path.join(
   process.env.XDG_DATA_HOME ?? path.join(homedir(), ".local", "share"),
@@ -15,9 +12,8 @@ export const LOG_FILE = path.join(
   "log",
   "opencode.log",
 )
-
 // ── Public API ──
-
+// Append one normalized error record to the shared OpenCode log.
 export const logError = (level: "error" | "warn" | "info", actionName: string, error: unknown): void => {
   // Normalize Error instances to name/message while still stringifying thrown non-errors.
   const detail = (error instanceof Error ? `${error.name}: ${error.message}` : String(error))
@@ -36,7 +32,6 @@ export const logError = (level: "error" | "warn" | "info", actionName: string, e
     // Logging must never break the TUI.
   }
 }
-
 // Async overload: resolves to a Result instead of rejecting so callers can branch on ok.
 export function handleAsync<T>(fn: () => Promise<T>, actionName: string): Promise<Result<T>>
 // Sync overload: returns a Result directly so sync callers do not need await.

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import { MESSAGES } from "../strings"
-
 // Flattens nested catalog groups into dotted key paths because comparing only top-level
 // keys would miss keys added or removed inside a group.
 const shape = (value: unknown, prefix = ""): string[] => {
@@ -10,7 +9,6 @@ const shape = (value: unknown, prefix = ""): string[] => {
   }
   return [prefix]
 }
-
 describe("MESSAGES", () => {
   it("keeps the same keys in every locale", () => {
     // Use the first catalog (English) as the baseline that all other locales must match.

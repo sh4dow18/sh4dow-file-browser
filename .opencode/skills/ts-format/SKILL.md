@@ -15,6 +15,7 @@ For JSX/component structure see `tsx-structure`; for layers `plugin-architecture
 - Top to bottom: imports -> types/interfaces -> constants -> public function -> private helpers. No framework directives except the documented `/** @jsxImportSource */` in the TSX entry.
 - Imports ordered: runtime/host modules first (`solid-js`, `@opencode/plugin/tui`, `@opencode/plugin/tui/context`, `node:*`), then local modules, then relative imports. No unused imports.
 - Section header comments `// ── ... ──` only for large blocks when they help navigation.
+- No blank lines anywhere in the file: separate blocks with comments or `// ── ... ──` headers instead of empty lines.
 
 ## 2. Naming and declarations
 
