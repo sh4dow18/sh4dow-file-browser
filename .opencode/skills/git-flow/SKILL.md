@@ -28,5 +28,5 @@ This skill covers ONLY branch/commit/PR naming. It does NOT cover version bumpin
 ## Out of scope
 
 - Do NOT bump versions here. See `version-tag`.
-- Do NOT define QA here. See `apply-qa`.
+- Do NOT define QA here. See `qa`.
 - Do NOT define the PR body here. See `pr-description`.

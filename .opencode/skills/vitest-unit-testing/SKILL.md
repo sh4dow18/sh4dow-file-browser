@@ -7,7 +7,7 @@ compatibility: opencode
 
 # Vitest Unit Testing — logic and component tests
 
-This skill covers ONLY unit/component tests with `vitest`. It does NOT cover manual TUI QA (see `apply-qa`) or build/deploy.
+This skill covers ONLY unit/component tests with `vitest`. It does NOT cover manual TUI QA (see `qa`) or build/deploy.
 
 ## Checklist
 
@@ -37,6 +37,6 @@ This skill covers ONLY unit/component tests with `vitest`. It does NOT cover man
 
 ## Out of scope
 
-- Manual TUI verification: see `apply-qa`.
+- Manual TUI verification: see `qa`.
 - Layer placement: see `plugin-architecture`.
 - Formatting rules: see `ts-format`.

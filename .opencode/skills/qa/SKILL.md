@@ -1,5 +1,5 @@
 ---
-name: apply-qa
+name: qa
 description: Use when running exhaustive QA on the active branch of sh4dow-file-browser with manual TUI verification plus opencode.log checks, no code changes, and a final report with user-gated approval and squash merge.
 license: MIT
 compatibility: opencode
