@@ -7,6 +7,7 @@
 | Node.js | 24 | Runs the tooling, tests and CI (`node-version: 24` in `.github/workflows/ci.yml`) |
 | npm | bundled with Node 24 | Dependency install and scripts (`npm ci` in CI) |
 | Git | Latest version | Version control |
+| Nerd Font | Any Nerd Font | Tree and file icons in the TUI; recommended: `AnnotationM Nerd Font Mono`. Without one the icons render as boxes or question marks |
 Runtime dependencies (`@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js`) are `peerDependencies`: the OpenCode host provides them when the plugin loads, and `npm install` puts them in `node_modules` for local typecheck and tests.
 ***
 ## Required test environments
@@ -41,6 +42,7 @@ git config user.email "your.email@example.com"
 - [ ] Node.js 24+ installed (`node -v`)
 - [ ] npm available (`npm -v`)
 - [ ] Git installed and configured with your identity
+- [ ] A Nerd Font installed and selected in the terminal (recommended: `AnnotationM Nerd Font Mono`); without it tree and file icons render incorrectly
 - [ ] Access to the `sh4dow18/sh4dow-file-browser` repo on GitHub
 - [ ] `npm install` succeeds and installs the Husky `commit-msg` hook
 - [ ] Plugin checkout available at `~/.config/opencode/plugins/sh4dow-file-browser/` (see [Getting Started](02-getting-started.md))

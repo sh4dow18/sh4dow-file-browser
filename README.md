@@ -123,6 +123,7 @@ sh4dow-file-browser/
 ***
 ## Quick Start
 ### Use the plugin
+Prerequisite: a Nerd Font installed and selected in your terminal (the one this project uses is `AnnotationM Nerd Font Mono`; any Nerd Font works). Without one, tree and file icons render as boxes or question marks.
 1. **Install:** copy this folder to `~/.config/opencode/plugins/sh4dow-file-browser/` (OpenCode loads
    `tui.tsx` and provides `@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js`), or
    `npm install sh4dow-file-browser` once published.
@@ -135,6 +136,7 @@ sh4dow-file-browser/
 | **Node** | 24 (see CI) | Same version as CI |
 | **npm** | Latest | Scripts and lockfile |
 | **Git** | Latest | Husky hook |
+| **Nerd Font** | Any Nerd Font | Tree and file icons; recommended: `AnnotationM Nerd Font Mono`. Without one the icons render incorrectly |
 | **OpenCode** | TUI build with `session.panel` slot | Manual runtime test is required |
 ```bash
 npm install            # also installs the husky commit-msg hook
@@ -153,6 +155,7 @@ rendering; check `~/.local/share/opencode/log/opencode.log` for `sh4dow-file-bro
 | File missing from tree | Ignored by the root `.gitignore` or a built-in vendor folder; press `r` to refresh |
 | "File is too large to edit here" | Inline editing is capped at 2 MB; open it externally with `o` |
 | Language not kept | The `language` storage key write failed; the banner shows the error |
+| Icons render as boxes or question marks | Install a Nerd Font and select it as the terminal font (recommended: `AnnotationM Nerd Font Mono`) |
 More in the [FAQ](documentation/contributing/21-faq.md).
 ***
 ## Configuration
