@@ -60,6 +60,34 @@ type Status = {
   key: ErrorKey | "saved"
   tone: "error" | "success"
 }
+// Memory-stored panel layout; the open state lives only for the current session.
+type LayoutMemory = {
+  open: boolean
+}
+// Persisted language choice so the next panel opens in the same locale.
+type LanguageMemory = {
+  locale: Locale
+}
+// Open editor buffer; a null signal value means the preview view is active.
+type EditorBuffer = {
+  path: string
+  text: string
+}
+// Scroll delta accepted by ScrollBox.scrollBy.
+type ScrollDelta = {
+  x: number
+  y: number
+}
+// Props of the file-type glyph.
+type TypeIconProps = {
+  path: string
+  color: string
+}
+// Props of the panel mounted in the session.panel slot.
+type SessionSidebarProps = {
+  context: Plugin.Context
+  panel: PanelInput
+}
 // ── Constants ──
 // Route name shared by the slot filter, panel open calls and keymap command ids.
 const ROUTE = "sh4dow-file-browser"
@@ -175,7 +203,7 @@ const createSyntaxStyle = (theme: Plugin.Context["theme"], owner: NativeResource
 }
 // ── Components ──
 // Render the file-type glyph for a path using the shared extension table.
-function TypeIcon(props: { path: string; color: string }): JSX.Element {
+function TypeIcon(props: TypeIconProps): JSX.Element {
   return (
     <text fg={props.color} wrapMode="none">
       {EXTS[extOf(props.path)]?.icon ?? FILE_ICON}
@@ -183,7 +211,7 @@ function TypeIcon(props: { path: string; color: string }): JSX.Element {
   )
 }
 // File browser panel mounted in the host session.panel slot.
-function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): JSX.Element {
+function SessionSidebar(props: SessionSidebarProps): JSX.Element {
   // ── Theme & syntax ──
   // Host services are stable values; keep props untouched and read props.* at use sites.
   const context = props.context
@@ -194,11 +222,11 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   // Transient banner under the header for errors and save confirmations.
   const [status, setStatus] = createSignal<Status>()
   // Memory storage keeps panel open state for this session only; the project starts closed.
-  const [layout, updateLayout] = context.storage.memory<{ open: boolean }>("layout", {
+  const [layout, updateLayout] = context.storage.memory<LayoutMemory>("layout", {
     initial: { open: false },
   })
   // Language lives in persistent storage so the next panel opens in the same locale.
-  const [storedLanguage, updateLanguage] = context.storage.store<{ locale: Locale }>("language", {
+  const [storedLanguage, updateLanguage] = context.storage.store<LanguageMemory>("language", {
     initial: { locale: "en" },
   })
   // Tree expansion and per-directory listings are cached for the current root.
@@ -208,7 +236,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   // Selected row index; clamped whenever the visible row list changes.
   const [index, setIndex] = createSignal(0)
   // Open editor buffer; null means the preview view is active.
-  const [editing, setEditing] = createSignal<{ path: string; text: string } | null>(null)
+  const [editing, setEditing] = createSignal<EditorBuffer | null>(null)
   // Raw-source toggle for markdown files; reset when the selection moves to another path.
   const [markdownPreview, setMarkdownPreview] = createSignal(false)
   // Bounded preview cache avoids rereading unchanged files while moving through rows.
@@ -604,7 +632,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     enabled,
   })
   // ScrollBox.scrollBy takes a delta object; wrap the pair for readability.
-  const scrollDelta = (x: number, y: number): { x: number; y: number } => ({
+  const scrollDelta = (x: number, y: number): ScrollDelta => ({
     x,
     y,
   })

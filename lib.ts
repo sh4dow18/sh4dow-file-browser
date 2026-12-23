@@ -14,6 +14,16 @@ export type TreeRow = {
   dir: boolean
   guides: boolean[]
 }
+// Visible text window returned by clipLines plus the original line count.
+export type ClippedText = {
+  text: string
+  total: number
+}
+// Bounded head of a file returned by readHead plus its truncation flag.
+export type HeadText = {
+  text: string
+  truncated: boolean
+}
 // ── Constants ──
 // Maps file extensions to the language names expected by the preview highlighter.
 const filetypesByExtension: Record<string, string> = {
@@ -67,7 +77,7 @@ export const filetypeFor = (name: string): string => filetypesByExtension[extOf(
 // Clamp between zero and the last valid index; empty lists collapse to zero to keep selections valid.
 export const clampIndex = (index: number, total: number): number => Math.max(0, Math.min(index, total - 1))
 // Clip a text block to a visible window of lines and columns.
-export const clipLines = (text: string, maxLines: number, maxCols: number): { text: string; total: number } => {
+export const clipLines = (text: string, maxLines: number, maxCols: number): ClippedText => {
   // Split on both line endings so Windows files clip the same way as Unix ones.
   const allLines = text.split(/\r?\n/)
   // Keep only the visible window and mark clipped rows with an ellipsis.
@@ -94,7 +104,7 @@ export const flattenTree = (
   return rows
 }
 // Read a bounded head of a file as UTF-8 text.
-export const readHead = (filePath: string, limitBytes: number): { text: string; truncated: boolean } => {
+export const readHead = (filePath: string, limitBytes: number): HeadText => {
   const descriptor = openSync(filePath, "r")
   try {
     // Read at most limitBytes from the start to bound preview memory use.

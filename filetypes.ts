@@ -4,6 +4,11 @@ import { extOf, type TreeRow } from "./lib"
 export type ExtKind = "code" | "data" | "doc" | "external" | "image" | "photo" | "shell" | "video"
 // Per-extension metadata: `icon` is the tree glyph and `kind` selects preview behavior.
 export type ExtSpec = { icon?: string; kind?: ExtKind }
+// Glyph and theme color resolved for one tree row.
+export type FileGlyph = {
+  glyph: string
+  color: string
+}
 // Nerd Font glyphs for tree rows: closed folder, open folder and generic file fallback.
 export const FOLDER_ICON: string = "\ue5ff"
 export const FOLDER_OPEN_ICON: string = "\ue5fe"
@@ -106,7 +111,7 @@ export const iconFor = (
   row: TreeRow,
   open: boolean,
   theme: Plugin.Context["theme"],
-): { glyph: string; color: string } => {
+): FileGlyph => {
   // Directories use the open/closed folder glyph and stay secondary in the tree.
   if (row.dir) {
     return {

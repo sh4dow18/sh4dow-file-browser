@@ -1,28 +1,19 @@
 # Contributing to sh4dow-file-browser
-
 > Reference guide for the sh4dow-file-browser team.
-
----
-
+***
 ## What is sh4dow-file-browser
-
 **sh4dow-file-browser** is a local **OpenCode TUI plugin** written in **TypeScript + SolidJS + OpenTUI**,
 mounted on the `session.panel` slot:
-
 | Piece | Role |
 | ----- | ---- |
 | `tui.tsx` | Plugin entry (`Plugin.define`, route `sh4dow-file-browser`): panel component, keymap layers and auto-open hooks |
 | `files.ts` + `lib.ts` | File system services and pure helpers (tree, gitignore filtering, preview read, save, external open) |
 | `strings.ts` | English / Spanish UI catalogs (`en` default, `es` with the `t` key) |
 | OpenCode host | Supplies the runtime (`@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js`); the plugin folder is loaded from `~/.config/opencode/plugins/<name>/tui.tsx` |
-
 There is no build step: OpenCode compiles `tui.tsx` and hot-reloads it on save. There is no backend,
 database or keystore; everything runs locally in the TUI process.
-
----
-
+***
 ## Project architecture
-
 ```text
 entry + state (tui.tsx) ──▶ services (files.ts) ──▶ pure helpers (lib.ts)
           │                        │
@@ -30,7 +21,6 @@ entry + state (tui.tsx) ──▶ services (files.ts) ──▶ pure helpers (li
 presentation (filetypes.ts,   logging (logging.ts)
 syntax.ts) · strings.ts
 ```
-
 | Layer | Module | Responsibility |
 | ----- | ------ | -------------- |
 | Entry + state | `tui.tsx` | `Plugin.define`, `session.panel` slot, keymap layers (panel priority 120 while focused, global `<leader>s`), auto-open on `session.viewed`/`session.created`, SolidJS signals and module controller |
@@ -39,46 +29,30 @@ syntax.ts) · strings.ts
 | Logging / errors | `logging.ts` | `Result<T>`, `handleAsync`, `logError` and `LOG_FILE` (host log path) |
 | Presentation helpers | `filetypes.ts`, `syntax.ts` | Extension table (icons, kind), syntax style, scroll props and panel background derived from `context.theme` |
 | Strings | `strings.ts` | `en` / `es` catalogs; `es` is typed against the English shape |
-
 Dependency rule: `entry/state → services → helpers`; services report through `logging.ts`.
 Render helpers, theme helpers and strings never import fs, keymap or plugin entry. Visible UI text
 always goes through `strings.ts`.
-
----
-
+***
 ## Purpose of this guide
-
 - Standardize plugin development on the OpenCode host API and the OpenTUI/SolidJS stack.
 - Facilitate onboarding (Node + npm, local plugin folder, validation commands, real TUI test).
 - Maintain quality (typecheck, vitest, biome, husky commit hook, CI, clean TUI log on every PR).
-
----
-
+***
 ## Who it is for
-
 - **Current team**: quick reference for processes and conventions.
 - **New joiners**: onboarding (read in order 01 → 02 → 04).
 - **External contributors**: how to contribute without breaking the TUI or the host contract.
-
----
-
+***
 ## How to use this guide
-
 ### For new members
-
 1. [Requirements](documentation/contributing/01-requirements.md) — Node 24+, npm, Git, OpenCode TUI with plugin support.
 2. [Getting Started](documentation/contributing/02-getting-started.md) — clone, `npm install`, place the plugin folder, restart the TUI, validation commands.
 3. [Workflow](documentation/contributing/04-workflow.md) — issue → branch → implement → validate → PR → QA → squash.
-
 ### For current members
-
 - [Branching Strategy](documentation/contributing/05-branching.md) · [Commits](documentation/contributing/06-commits.md) · [Pull Requests](documentation/contributing/07-pull-requests.md).
 - [AI Usage](documentation/contributing/20-ai.md) · [Frequently Asked Questions](documentation/contributing/21-faq.md).
-
----
-
+***
 ## Table of Contents
-
 | # | Section | Description |
 | - | ------- | ----------- |
 | 1 | [Requirements](documentation/contributing/01-requirements.md) | Node 24+, npm, Git, OpenCode TUI |
@@ -103,5 +77,4 @@ always goes through `strings.ts`.
 | 20 | [AI Usage](documentation/contributing/20-ai.md) | `AGENTS.md`, `.opencode/skills` and `.opencode/commands` |
 | 21 | [Frequently Asked Questions](documentation/contributing/21-faq.md) | Common problems and solutions |
 | 22 | [Learn More](documentation/contributing/22-learn-more.md) | Technical index by goal |
-
 Root overview: [`README.md`](README.md) · AI agent rules: [`AGENTS.md`](AGENTS.md)

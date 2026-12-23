@@ -4,13 +4,9 @@ description: Use when asked to generate a GitHub issue for a bug in sh4dow-file-
 license: MIT
 compatibility: opencode
 ---
-
 # Issue Bug — copyable markdown, process level
-
 This skill covers ONLY issue text generation for bugs. It does NOT change code, create branches, or file the issue. No `.github/` templates yet: this format IS the standard to use.
-
 ## Order
-
 - Input: the title only. Infer reasonable content + repo context; never invent foreign scope.
 - Output: ONLY a copyable markdown block, no intro/outro, with EXACTLY these fields in order:
   `## Description`, `## Steps to reproduce`, `## Expected behavior`, `## Current behavior`, `## Objective`, `## Reported by`, `## Screenshots`.
@@ -19,9 +15,7 @@ This skill covers ONLY issue text generation for bugs. It does NOT change code, 
 - `Reported by`: leave unchecked unless indicated.
 - `Screenshots`: `_Add evidence_` when there are none.
 - All in English, process level (what the user sees), no method names, no SQL, no file lists, no secrets/IPs.
-
 ## Format example
-
 ```md
 ## Description
 The player does not resume on iOS after locking the screen.
@@ -53,13 +47,9 @@ _To be defined_
 ## Screenshots
 _Add evidence_
 ```
-
 ## Verification
-
 - 7 exact sections, English, no code/secrets.
-
 ## Out of scope
-
 - Do NOT commit/push or call the GitHub API. Markdown only.
 - Do NOT define the end-to-end flow here. See `issue-flow`.
 - Do NOT define branch/commit here. See `git-flow`.

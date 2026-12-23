@@ -1,15 +1,10 @@
 # Learn More
-
 > End of general information. Where to go next for sh4dow-file-browser.
-
-If you made it this far, you have already reviewed [CONTRIBUTING.md](../../CONTRIBUTING.md) and the
-contributing guides. There is no separate `documentation/technical/` tree: the technical reference
-is the source modules plus the `.opencode/skills` catalog.
-
----
-
+> If you made it this far, you have already reviewed [CONTRIBUTING.md](../../CONTRIBUTING.md) and the
+> contributing guides. There is no separate `documentation/technical/` tree: the technical reference
+> is the source modules plus the `.opencode/skills` catalog.
+***
 ## Technical reference by area
-
 | Area | Where |
 | ---- | ----- |
 | Panel UI, keymap, auto-open | `tui.tsx`, `a11y`, `tsx-structure`, `opencode-bridge` |
@@ -22,13 +17,9 @@ is the source modules plus the `.opencode/skills` catalog.
 | Architecture and imports | `plugin-architecture`, `srp-audit` |
 | Code style | `ts-format`, `tsx-structure` |
 | Git, issues, PRs, QA | `git-flow`, `issue-flow`, `issue-bug`, `issue-feature`, `issue-task`, `pr-description`, `qa` |
-
 Skill files live in `.opencode/skills/<name>/SKILL.md`; see [AI Usage](20-ai.md) for the full table.
-
----
-
+***
 ## Repository structure
-
 ```text
 sh4dow-file-browser/
 ├── AGENTS.md              # Agent conventions (stack, validation, architecture, git guardrails)
@@ -48,11 +39,8 @@ sh4dow-file-browser/
 ├── .opencode/commands/    # telemetry-report, telemetry-inspect
 └── documentation/contributing/  # These guides
 ```
-
----
-
+***
 ## Adding new documentation
-
 1. Create the file in `documentation/contributing/...` following the numeric prefix order.
 2. Update the tables in this file.
 3. Update the link in `CONTRIBUTING.md` if applicable.

@@ -4,13 +4,9 @@ description: Use when running exhaustive QA on the active branch of sh4dow-file-
 license: MIT
 compatibility: opencode
 ---
-
 # Apply QA — single pass over the active branch
-
 This skill covers ONLY exhaustive QA on the currently active branch of the plugin, using manual TUI verification and the OpenCode log. It does NOT edit code, switch branches, or define fixes.
-
 ## Rules
-
 - Always applies to the active branch. Never test another branch unless the user names it explicitly.
 - Before testing, identify the PR for the branch (`list_pull_requests` + `pull_request_read get`) and read its existing observations (`get_comments` + `get_reviews` + `get_review_comments`). If observations exist, the pass scope is ONLY their recheck plus minimal regression of the affected flow; if none exist, scope is everything in the PR. In both cases run one exhaustive pass: plan the whole route up front (log baseline -> PR scope -> observations -> review of the diff -> manual TUI walk -> cleanup -> report); no intermediate confirmations unless a real blocker appears.
 - No intermediate reports: even if errors are found, note them silently and keep going. Deliver the full report only at the end of the single pass.
@@ -24,9 +20,7 @@ This skill covers ONLY exhaustive QA on the currently active branch of the plugi
 - Evidence: cite log lines/levels, exact paths, session IDs, key sequence, terminal size, and active theme. Leave no `QA_*` files unless deletion was explicitly authorized.
 - Same pass includes a11y: keyboard-only run of every action, visible ordered focus, contrast in current theme, localized text for async states. Run `npx vitest run` if tests exist.
 - Never edit code. QA only.
-
 ## Report and close
-
 - Report only errors with: panel area, steps, behavior found, impact, expected behavior. Include exact UI messages, paths, log lines, terminal size, and theme.
 - At close of the single pass deliver in chat: load/log check, applied scope (observations recheck or full review), verified items one by one, numbered findings, and non-verifiable limits. Then provide the exact copyable PR comment text.
 - If findings exist, do not announce them or request changes mid-pass; report at close and wait for the user to confirm or add manual checks.
@@ -35,9 +29,7 @@ This skill covers ONLY exhaustive QA on the currently active branch of the plugi
 - Never approve directly. Even with no observations, ask the user for authorization to approve.
 - Publish the comment and review only with explicit user OK; never auto-publish.
 - If the user approves at the end, accept the PR, squash and merge, and delete the branch after the merge succeeds.
-
 ## Out of scope
-
 - Do NOT edit code or fix findings. See `error-handling` and `plugin-architecture`.
 - Do NOT invent credentials or switch branches.
 - Do NOT define branch/commit conventions here. See `git-flow`.

@@ -10,6 +10,11 @@ export type PreviewSource = {
   text: string
   truncated: boolean
 }
+// Full text read under the editor limit; `tooLarge` blocks files that would overflow memory.
+export type LimitedText = {
+  text: string
+  tooLarge: boolean
+}
 // ── Public API ──
 // List one directory level with gitignored names already filtered out.
 export const listEntries = (dir: string, ignored: ReadonlySet<string>): Result<TreeEntry[]> =>
@@ -71,7 +76,7 @@ export const loadPreview = (filePath: string, limitBytes: number): Result<Previe
     }
   }, "Preview.load")
 // Read a full text file only when it fits under the editor limit.
-export const readTextLimited = (filePath: string, limitBytes: number): Result<{ text: string; tooLarge: boolean }> =>
+export const readTextLimited = (filePath: string, limitBytes: number): Result<LimitedText> =>
   handleAsync(() => {
     // Check the size before reading so oversized files are never loaded into memory.
     if (statSync(filePath).size > limitBytes) {

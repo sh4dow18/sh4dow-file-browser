@@ -1,8 +1,6 @@
 # sh4dow-file-browser
-
 > **OpenCode TUI plugin** · *File explorer panel with preview, inline editing and external opening*
 > Built with **TypeScript + SolidJS + OpenTUI**
-
 <p align="center">
   <a href="#about">About</a> •
   <a href="#features">Features</a> •
@@ -12,10 +10,8 @@
   <a href="#documentation">Documentation</a>
 </p>
 
----
-
+***
 ## Table of Contents
-
 - [About](#about)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
@@ -27,17 +23,12 @@
 - [Documentation](#documentation)
 - [How to Contribute](#how-to-contribute)
 - [Ownership](#ownership)
-
----
-
-<a id="about"></a>
+***
 ## About
-
 **sh4dow-file-browser** is a local OpenCode TUI plugin: a collapsible project tree for the current
 session directory with syntax-highlighted preview, rendered markdown, inline editing and native
 external opening. It mounts on the `session.panel` slot and is loaded by OpenCode from the plugins
 folder; there is no build step and no backend.
-
 | Attribute | Detail |
 |---|---|
 | **Name** | `sh4dow-file-browser` |
@@ -48,12 +39,8 @@ folder; there is no build step and no backend.
 | **Entry** | `tui.tsx` (`Plugin.define`) |
 | **Runtime deps** | Provided by the OpenCode host: `@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js` |
 | **Package** | npm-ready (`package.json`, MIT) · install manually or `npm install sh4dow-file-browser` once published |
-
----
-
-<a id="features"></a>
+***
 ## Features
-
 | Feature | Description |
 |---|---|
 | **File tree** | Expand/collapse directories rooted at the session directory; folders first; Nerd Font icons; root `.gitignore` names plus common vendor folders filtered out |
@@ -68,12 +55,8 @@ folder; there is no build step and no backend.
 | **Help dialog** | `?` lists every binding and command |
 | **Auto-open** | Opens on `session.viewed` / `session.created`; `<leader>s` opens it on demand |
 | **Panel keys** | `j`/`k`/arrows move, `Enter`/`Right`/`l` open, `Left`/`h` collapse/up, `f` show/hide files, `r` refresh, `q` close panel |
-
----
-
-<a id="tech-stack"></a>
+***
 ## Tech Stack
-
 | Layer | Technology | Purpose |
 |---|---|---|
 | **Language** | TypeScript 5.9 (`strict`, no emit) | Plugin and helper modules |
@@ -83,16 +66,10 @@ folder; there is no build step and no backend.
 | **Tests** | Vitest 5 (`test/**/*.test.ts`) | Unit tests for pure helpers and string catalogs |
 | **Lint / format** | Biome 2.6 | Format, lint and import checks |
 | **Git hooks** | Husky 9 | `commit-msg` hook validating the commit format |
-
 > Full dependency catalog: [`package.json`](package.json) · see [`documentation/contributing/17-packages.md`](documentation/contributing/17-packages.md).
-
----
-
-<a id="architecture"></a>
+***
 ## Architecture
-
 Layered modules with one-way dependencies; `tui.tsx` wires everything through `Plugin.define`.
-
 ```text
 entry + state (tui.tsx) ──▶ services (files.ts) ──▶ pure helpers (lib.ts)
           │                        │
@@ -100,7 +77,6 @@ entry + state (tui.tsx) ──▶ services (files.ts) ──▶ pure helpers (li
 presentation (filetypes.ts,   logging (logging.ts)
 syntax.ts) · strings.ts
 ```
-
 | Layer | Modules | Responsibility |
 |---|---|---|
 | **Entry + state** | `tui.tsx` | Plugin wiring, slot renderer, keymap layers (panel priority 120 while focused; global `<leader>s`), auto-open retries, signals and controller |
@@ -109,16 +85,11 @@ syntax.ts) · strings.ts
 | **Logging** | `logging.ts` | `Result<T>`, `handleAsync`, `logError`, `LOG_FILE` |
 | **Presentation helpers** | `filetypes.ts`, `syntax.ts` | Extension table (icons, kind), syntax style, scroll props and panel background from `context.theme` |
 | **Strings** | `strings.ts` | `en` / `es` catalogs; `es` type-checked against the English shape |
-
 **Dependency rule:** entry/state → services → helpers. Helpers, presentation helpers and strings never
 touch fs, keymap or the plugin entry. Colors and icons come from `context.theme`; visible UI text comes
 from `strings.ts`.
-
----
-
-<a id="project-structure"></a>
+***
 ## Project Structure
-
 ```text
 sh4dow-file-browser/
 ├── tui.tsx                    # Plugin entry, panel component, keymap layers and auto-open
@@ -146,30 +117,22 @@ sh4dow-file-browser/
 ├── LICENSE                    # MIT
 └── package-lock.json
 ```
-
----
-
-<a id="quick-start"></a>
+***
 ## Quick Start
-
 ### Use the plugin
-
 1. **Install:** copy this folder to `~/.config/opencode/plugins/sh4dow-file-browser/` (OpenCode loads
    `tui.tsx` and provides `@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js`), or
    `npm install sh4dow-file-browser` once published.
 2. **Restart the TUI.**
 3. **Open the panel:** press `<leader>s` or run the "Sh4dow File Browser: open" command. The panel also
    auto-opens when a session is created or viewed. Inside it, `?` shows every binding.
-
 ### Development
-
 | Tool | Minimum | Notes |
 |---|---|---|
 | **Node** | 24 (see CI) | Same version as CI |
 | **npm** | Latest | Scripts and lockfile |
 | **Git** | Latest | Husky hook |
 | **OpenCode** | TUI build with `session.panel` slot | Manual runtime test is required |
-
 ```bash
 npm install            # also installs the husky commit-msg hook
 npm run typecheck      # tsc --noEmit
@@ -177,12 +140,9 @@ npm test               # vitest run (26 tests)
 npm run lint           # biome check .
 npm run format         # biome check --write .
 ```
-
 The plugin hot-reloads inside the TUI when a file is saved. Restart the TUI if the panel stops
 rendering; check `~/.local/share/opencode/log/opencode.log` for `sh4dow-file-browser` errors.
-
 ### Troubleshooting
-
 | Symptom | Fix |
 |---|---|
 | Panel does not open on `<leader>s` | Press the leader key then `s`; or run the "open" command; check the TUI log |
@@ -190,14 +150,9 @@ rendering; check `~/.local/share/opencode/log/opencode.log` for `sh4dow-file-bro
 | File missing from tree | Ignored by the root `.gitignore` or a built-in vendor folder; press `r` to refresh |
 | "File is too large to edit here" | Inline editing is capped at 2 MB; open it externally with `o` |
 | Language not kept | The `language` storage key write failed; the banner shows the error |
-
 More in the [FAQ](documentation/contributing/21-faq.md).
-
----
-
-<a id="configuration"></a>
+***
 ## Configuration
-
 | Item | Scope | Purpose |
 |---|---|---|
 | Storage key `layout` | **Memory (per session)** | `{ open: boolean }` — file-tree visibility, starts closed |
@@ -205,38 +160,25 @@ More in the [FAQ](documentation/contributing/21-faq.md).
 | `peerDependencies` | **Host** | `@opencode/plugin`, `@opentui/core`, `@opentui/solid`, `solid-js` supplied by OpenCode |
 | `devDependencies` | **Local** | Same packages plus Biome, Husky, TypeScript, Vitest and Node types for development |
 | Theme | **Host** | Colors and icons from `context.theme`; backgrounds from `syntax.ts` |
-
 No environment file, backend or credentials are needed. Details in
 [Runtime Configuration](documentation/contributing/12-runtime-configuration.md) and
 [State and Storage](documentation/contributing/13-state-and-storage.md).
-
----
-
-<a id="testing-and-ci"></a>
+***
 ## Testing and CI
-
 ```bash
 npm run typecheck   # tsc --noEmit
 npm test            # vitest run — lib.ts helpers + strings.ts catalogs (26 tests)
 npm run lint        # biome check .
 ```
-
 **CI** (`.github/workflows/ci.yml`, on pull requests and pushes to `develop`/`main`): Node 24 → `npm ci`
 → `npm run typecheck` → `npm test`.
-
 **Husky** (`.husky/commit-msg`, installed by `npm install`) rejects commits that do not match
 `#<issue> <type>(<scope>): <desc>` (merge, revert and fixup/squash commits are exempt).
-
 **Manual check** before opening a PR: the affected flow works in the real TUI (panel, keys, clicks) and
 `~/.local/share/opencode/log/opencode.log` shows no setup or reconciler error for the plugin.
-
----
-
-<a id="documentation"></a>
+***
 ## Documentation
-
 Guides in [`documentation/contributing/`](documentation/contributing/) (22 files):
-
 | # | Guide | # | Guide |
 |---|---|---|---|
 | 1 | [Requirements](documentation/contributing/01-requirements.md) | 12 | [Runtime Configuration](documentation/contributing/12-runtime-configuration.md) |
@@ -250,14 +192,9 @@ Guides in [`documentation/contributing/`](documentation/contributing/) (22 files
 | 9 | [Documentation Guide](documentation/contributing/09-documentation-guide.md) | 20 | [AI Usage](documentation/contributing/20-ai.md) |
 | 10 | [Versioning](documentation/contributing/10-versioning.md) | 21 | [FAQ](documentation/contributing/21-faq.md) |
 | 11 | [Releases](documentation/contributing/11-releases.md) | 22 | [Learn More](documentation/contributing/22-learn-more.md) |
-
 Root guide: [`CONTRIBUTING.md`](CONTRIBUTING.md) · AI agent rules: [`AGENTS.md`](AGENTS.md)
-
----
-
-<a id="how-to-contribute"></a>
+***
 ## How to Contribute
-
 ```bash
 # Branch from develop
 git checkout develop && git pull
@@ -268,7 +205,6 @@ git commit -m "#123 feat(preview): add image viewer"
 
 # Push and open a PR against develop, titled exactly like the branch
 ```
-
 - **Branches:** `Feature/*` · `Fix/*` · `Refactor/*` · `Docs/*` as `Type/<issue>-short-description`,
   plus exempt `release/*` and `hotfix/*` — see [Branching Strategy](documentation/contributing/05-branching.md)
 - **Commits:** `#<issue> <type>(<scope>): <desc>` in lowercase English, types `feat` | `fix` | `refactor` |
@@ -276,15 +212,9 @@ git commit -m "#123 feat(preview): add image viewer"
 - **PRs:** base `develop`, title = branch name, body in English — see [Pull Requests](documentation/contributing/07-pull-requests.md)
 - **Merges:** `develop` 1 approval · `main`/`release/*` 2 approvals · squash merge — `develop` is the
   default branch and `main` receives checkpoints from `develop`
-
 > New to the project? Start with: **Requirements → Getting Started → Workflow**.
-
----
-
-<a id="ownership"></a>
+***
 ## Ownership
-
 MIT License © 2026 sh4dow18. Author and maintainer: sh4dow18. Repository:
 `github.com/sh4dow18/sh4dow-file-browser`.
-
 <p align="center"><sub>© 2026 sh4dow18</sub></p>

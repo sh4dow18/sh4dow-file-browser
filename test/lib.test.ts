@@ -36,8 +36,13 @@ describe("isBinaryText", () => {
   it("accepts plain text", () => expect(isBinaryText("hola")).toBe(false))
 })
 describe("flattenTree", () => {
-  // Builds fake listing entries; the boolean marks directories that can expand into children.
-  const entries = (...names: [string, boolean][]): { name: string; dir: boolean }[] =>
+  // Fake listing entry; the boolean marks directories that can expand into children.
+  type EntryFixture = {
+    name: string
+    dir: boolean
+  }
+  // Builds fake listing entries from name and directory pairs.
+  const entries = (...names: [string, boolean][]): EntryFixture[] =>
     names.map(([name, dir]) => ({
       name,
       dir,
