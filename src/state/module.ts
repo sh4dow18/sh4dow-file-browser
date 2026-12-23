@@ -1,9 +1,6 @@
 import { createSignal } from "solid-js"
 import { MESSAGES } from "../strings"
-import type { Controller } from "../types/controller"
 import type { Locale, Messages } from "../types/strings"
-// Active panel instance publishes its controller here for the host keymap layer to read.
-export const [controller, setController] = createSignal<Controller>()
 // Locale signal starts in English; each mounted panel syncs it from persisted storage.
 export const [language, setLanguage] = createSignal<Locale>("en")
 // Translate through the active locale inside reactive expressions.
