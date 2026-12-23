@@ -3,27 +3,23 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { clampIndex, clipLines, extOf, filetypeFor, flattenTree, isBinaryText, parseGitignore, readHead } from "../lib"
-
 describe("extOf", () => {
   it("returns the lowercase extension", () => expect(extOf("Panel.TSX")).toBe("tsx"))
   // Node's path.extname treats a leading dot as a hidden name, not an extension.
   it("returns empty for dotfiles", () => expect(extOf(".gitignore")).toBe(""))
   it("returns empty without extension", () => expect(extOf("Makefile")).toBe(""))
 })
-
 describe("filetypeFor", () => {
   it("maps a known extension", () => expect(filetypeFor("a.tsx")).toBe("tsx"))
   // Unknown extensions must fall back to plain text so preview never requests a missing grammar.
   it("falls back to text", () => expect(filetypeFor("a.unknown")).toBe("text"))
 })
-
 describe("clampIndex", () => {
   it("keeps the index in range", () => expect(clampIndex(5, 3)).toBe(2))
   it("never goes negative", () => expect(clampIndex(-2, 3)).toBe(0))
   // Empty lists have no valid index, so clamping collapses to 0 instead of -1.
   it("handles an empty list", () => expect(clampIndex(4, 0)).toBe(0))
 })
-
 describe("clipLines", () => {
   it("keeps short text intact", () => expect(clipLines("a\nb", 5, 10)).toEqual({ text: "a\nb", total: 2 }))
   // `total` reports every original line, not only the visible window.
@@ -34,13 +30,11 @@ describe("clipLines", () => {
   // CRLF input must normalize to LF so previews do not keep carriage returns.
   it("normalizes CRLF", () => expect(clipLines("a\r\nb", 5, 10).text).toBe("a\nb"))
 })
-
 describe("isBinaryText", () => {
   // A single NUL byte is enough to classify content as binary.
   it("detects a null byte", () => expect(isBinaryText("a\0b")).toBe(true))
   it("accepts plain text", () => expect(isBinaryText("hola")).toBe(false))
 })
-
 describe("flattenTree", () => {
   // Builds fake listing entries; the boolean marks directories that can expand into children.
   const entries = (...names: [string, boolean][]): { name: string; dir: boolean }[] =>
@@ -48,7 +42,6 @@ describe("flattenTree", () => {
       name,
       dir,
     }))
-
   it("returns nothing for an empty root", () => {
     expect(flattenTree("root", {}, new Set())).toEqual([])
   })
@@ -90,7 +83,6 @@ describe("flattenTree", () => {
     expect(flattenTree("root", { root: entries(["dir", true]) }, new Set([dir]))).toHaveLength(1)
   })
 })
-
 describe("readHead", () => {
   // Creates a temp directory per case and always removes it, even when an assertion fails.
   const withFile = (content: string, fn: (file: string) => void): void => {
@@ -103,7 +95,6 @@ describe("readHead", () => {
       rmSync(dir, { recursive: true, force: true })
     }
   }
-
   it("reads the whole file when under the limit", () => {
     withFile("hola", (file) => expect(readHead(file, 100)).toEqual({ text: "hola", truncated: false }))
   })
@@ -116,7 +107,6 @@ describe("readHead", () => {
     expect(() => readHead(path.join(tmpdir(), "sfb-missing.txt"), 10)).toThrow()
   })
 })
-
 describe("parseGitignore", () => {
   // Trailing slashes mark directories, but the parser stores normalized plain names.
   it("keeps plain names and strips trailing slashes", () => {

@@ -1,5 +1,4 @@
 /** @jsxImportSource @opentui/solid */
-
 import { Plugin } from "@opencode/plugin/tui"
 import type { KeymapCommand, PanelInput } from "@opencode/plugin/tui/context"
 import {
@@ -48,34 +47,26 @@ import {
 import { handleAsync, logError } from "./logging"
 import { type ErrorKey, type Locale, MESSAGES, type Messages } from "./strings"
 import { PANE_BG, scrollProps } from "./syntax"
-
 // ── Types ──
-
 // Local alias used by predicates and mouse handlers that receive a tree row.
 type Row = TreeRow
-
 // Registered keymap controller published by the mounted panel.
 interface Controller {
   enabled: () => boolean
   keys: () => KeymapCommand[]
 }
-
 // Banner state for errors and save confirmations; keys map to centralized strings.
 type Status = {
   key: ErrorKey | "saved"
   tone: "error" | "success"
 }
-
 // ── Constants ──
-
 // Route name shared by the slot filter, panel open calls and keymap command ids.
 const ROUTE = "sh4dow-file-browser"
-
 // Retry cadence used while waiting for the router to land on the target session.
 const OPEN_RETRY_MS = 100
 // Cap attempts so a missing session cannot leave a polling timer behind forever.
 const OPEN_MAX_ATTEMPTS = 60
-
 // Vendored and generated directories never worth showing; .gitignore adds root-specific entries.
 const IGNORED = new Set([
   "node_modules",
@@ -92,7 +83,6 @@ const IGNORED = new Set([
   "__pycache__",
   ".venv",
 ])
-
 // Preview budgets keep reads and rendered text bounded even for huge files.
 const PREVIEW_LINES = 500
 const PREVIEW_COLS = 400
@@ -103,9 +93,7 @@ const PREVIEW_CACHE_MAX = 200
 const EDIT_LIMIT_BYTES = 2 * 1024 * 1024
 // Horizontal scroll commands step by this many columns per keypress.
 const SCROLL_STEP = 4
-
 // ── Module state ──
-
 // Active panel instance publishes its controller here for the host keymap layer to read.
 const [controller, setController] = createSignal<Controller>()
 // Locale signal starts in English; each mounted panel syncs it from persisted storage.
@@ -116,9 +104,7 @@ const tr = (): Messages => MESSAGES[language()]
 const formatCount = (value: number): string => new Intl.NumberFormat(language()).format(value)
 // Session the user explicitly closed; auto-open skips it until another session opens.
 let dismissedSession: string | undefined
-
 // ── Syntax style ──
-
 // Build the syntax highlighting style from host theme tokens and register it with the native owner.
 const createSyntaxStyle = (theme: Plugin.Context["theme"], owner: NativeResourceOwner): SyntaxStyle => {
   // Helper keeps the scope table compact while attaching optional bold/italic styling.
@@ -187,9 +173,7 @@ const createSyntaxStyle = (theme: Plugin.Context["theme"], owner: NativeResource
   ]
   return SyntaxStyle.fromTheme(rules, owner)
 }
-
 // ── Components ──
-
 // Render the file-type glyph for a path using the shared extension table.
 function TypeIcon(props: { path: string; color: string }): JSX.Element {
   return (
@@ -198,19 +182,15 @@ function TypeIcon(props: { path: string; color: string }): JSX.Element {
     </text>
   )
 }
-
 // File browser panel mounted in the host session.panel slot.
 function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): JSX.Element {
   // ── Theme & syntax ──
-
   // Host services are stable values; keep props untouched and read props.* at use sites.
   const context = props.context
   const theme = context.theme
   // Build the syntax style once per mounted panel from the host theme.
   const syntax = createSyntaxStyle(theme, context.renderer.nativeScene)
-
   // ── State ──
-
   // Transient banner under the header for errors and save confirmations.
   const [status, setStatus] = createSignal<Status>()
   // Memory storage keeps panel open state for this session only; the project starts closed.
@@ -237,9 +217,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   let editorRef: TextareaRenderable | undefined
   let listScrollRef: ScrollBoxRenderable | undefined
   let previewScrollRef: ScrollBoxRenderable | undefined
-
   // ── Derived ──
-
   // Memory layout flag exposed as a readable accessor for JSX and handlers.
   const projectOpen = (): boolean => layout.open
   // Resolve the current session title and location from host data; both stay reactive.
@@ -250,12 +228,10 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   const root = (): string => location().directory
   // Current branch of the project root; empty outside a git repository.
   const branch = createMemo(() => readGitBranch(root()))
-
   // Flatten cached directory listings into the visible rows for the current expansion state.
   const rows = createMemo(() => flattenTree(root(), dirs(), expanded()))
   // Clamp the selected index at read time so stale indexes never point outside the list.
   const selected = () => rows()[clampIndex(index(), rows().length)]
-
   // Predicates classify the selected row before previewing or offering actions.
   const isImage = (row: Row | undefined): boolean => !!row && !row.dir && PHOTO_EXTS.has(extOf(row.name))
   const isVideo = (row: Row | undefined): boolean => !!row && !row.dir && VIDEO_EXTS.has(extOf(row.name))
@@ -266,7 +242,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   const selectedVideo = createMemo(() => isVideo(selected()))
   const selectedExternal = createMemo(() => isExternal(selected()))
   const markdownMode = createMemo(() => markdownPreview() && isMarkdown(selected()))
-
   // Build the preview view model for the selected row; this also fills the preview cache.
   const preview = createMemo(() => {
     const row = selected()
@@ -319,30 +294,25 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       binary: false,
     }
   })
-
   // Editable only when a regular, non-binary file is selected.
   const canEdit = (): boolean => {
     const row = selected()
     return !!row && !row.dir && !preview().binary
   }
-
   // Width needed for horizontal scrolling: longest preview line, minimum one column.
   const previewWidth = createMemo(() => {
     let max = 1
     for (const line of preview().text.split("\n")) max = Math.max(max, line.length)
     return max
   })
-
   // Width needed for the tree: indent guides plus glyph/name columns, minimum one.
   const listWidth = createMemo(() => {
     let max = 1
     for (const row of rows()) max = Math.max(max, 6 + row.depth * 2 + row.name.length)
     return max
   })
-
   // MCP server statuses shown in the footer; missing server lists render as empty.
   const mcpList = createMemo(() => context.data.location.mcp.server.list(location()) ?? [])
-
   // Context hint shown in the project header; edit mode replaces all other hints.
   const hint = createMemo(() => {
     if (editing()) {
@@ -362,12 +332,9 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     const markdown = isMarkdown(selected()) ? (markdownMode() ? tr().hint.markdownCode : tr().hint.markdownPreview) : ""
     return [base, markdown].filter(Boolean).join(" · ")
   })
-
   // Map status keys to localized text; saved uses its own success string.
   const statusText = (value: Status): string => (value.key === "saved" ? tr().status.saved : tr().errors[value.key])
-
   // ── Handlers ──
-
   // Error banner helper keeps the status key/tone shape consistent.
   const reportError = (key: ErrorKey): void => {
     setStatus({
@@ -384,7 +351,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
   }
   // Hide the banner without touching other state.
   const clearStatus = (): void => setStatus(undefined)
-
   // Flip between English and Spanish, persisting the locale and surfacing storage errors.
   const toggleLanguage = (): void => {
     const next: Locale = language() === "en" ? "es" : "en"
@@ -405,7 +371,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       }
     })
   }
-
   // Load a directory once and cache its entries; ignored names come from defaults plus .gitignore.
   const loadDir = (dir: string): void => {
     if (dirs()[dir]) {
@@ -422,7 +387,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     // Merge the new listing without dropping already loaded directories.
     setDirs((prev) => ({ ...prev, [dir]: result.value }))
   }
-
   // Move selection by delta while keeping it inside the current row list.
   const move = (delta: number): void => {
     const total = rows().length
@@ -431,7 +395,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     }
     setIndex((current) => Math.max(0, Math.min(total - 1, current + delta)))
   }
-
   // Enter expands or collapses a directory and lazily loads its children when opening.
   const activate = (): void => {
     const row = selected()
@@ -452,7 +415,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       loadDir(row.path)
     }
   }
-
   // Left escape path: collapse an open directory, otherwise jump to its parent row.
   const collapse = (): void => {
     const row = selected()
@@ -478,7 +440,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       setIndex(target)
     }
   }
-
   // Toggle the project view, persist the layout flag and focus the panel on success.
   const toggleProject = (): void => {
     const opening = !projectOpen()
@@ -501,14 +462,12 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       loadDir(root())
     }
   }
-
   // Clear the status banner and drop cached listings so the tree reloads from disk.
   const refresh = (): void => {
     clearStatus()
     setDirs({})
     loadDir(root())
   }
-
   // Open the selected text file in the editor; skip dirs, images, binary and oversized files.
   const startEdit = (): void => {
     const row = selected()
@@ -533,7 +492,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       text: result.value.text,
     })
   }
-
   // Save the textarea contents back to the edited path and return focus to the panel.
   const saveEdit = (): void => {
     const file = editing()
@@ -551,13 +509,11 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     setEditing(null)
     props.panel.focus()
   }
-
   // Discard the editor buffer and return to preview mode.
   const cancelEdit = (): void => {
     setEditing(null)
     props.panel.focus()
   }
-
   // Hand the selected file to the host OS; openPath reports failures through the callback.
   const openExternally = (): void => {
     const row = selected()
@@ -569,13 +525,11 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       reportError("External.open")
     }
   }
-
   // Remember the dismissed session so auto-open does not immediately reopen the panel.
   const close = (): void => {
     dismissedSession = props.panel.sessionID
     props.panel.close()
   }
-
   // Build the keymap help dialog from the current command list.
   const showHelp = async (): Promise<void> => {
     const lines = commands()
@@ -597,10 +551,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     // Returning focus keeps key handling on the panel after the dialog closes.
     props.panel.focus()
   }
-
   // Any press inside the panel restores host focus to this panel.
   const focusPanel = (): void => props.panel.focus()
-
   // Clicking the project header toggles the project view unless an edit buffer is active.
   const handleHeaderMouseUp = (): void => {
     if (editing()) {
@@ -608,7 +560,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     }
     toggleProject()
   }
-
   // Build a row click handler from the Index position and row accessor.
   // Guard editing first so row clicks do not steal focus from the textarea.
   const createRowMouseUpHandler = (position: number, row: () => Row): (() => void) => {
@@ -624,25 +575,20 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       }
     }
   }
-
   // Capture the list scrollbox instance so scroll commands can move it.
   const setListScrollRef = (element: ScrollBoxRenderable): void => {
     listScrollRef = element
   }
-
   // Capture the preview scrollbox instance so preview commands can move it.
   const setPreviewScrollRef = (element: ScrollBoxRenderable): void => {
     previewScrollRef = element
   }
-
   // Capture the textarea ref and focus it as soon as the edit view mounts.
   const setEditorRef = (element: TextareaRenderable): void => {
     editorRef = element
     element.focus()
   }
-
   // ── Commands ──
-
   // Build a KeymapCommand with the shared route prefix so every id stays namespaced.
   const cmd = (
     id: string,
@@ -657,34 +603,27 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     run,
     enabled,
   })
-
   // ScrollBox.scrollBy takes a delta object; wrap the pair for readability.
   const scrollDelta = (x: number, y: number): { x: number; y: number } => ({
     x,
     y,
   })
-
   // Scroll the file tree horizontally from the keyboard.
   const scrollListBy = (deltaX: number, deltaY: number): void => {
     listScrollRef?.scrollBy(scrollDelta(deltaX, deltaY))
   }
-
   // Scroll the preview pane from the keyboard.
   const scrollPreviewBy = (deltaX: number, deltaY: number): void => {
     previewScrollRef?.scrollBy(scrollDelta(deltaX, deltaY))
   }
-
   // Toggle rendered markdown versus raw source.
   const toggleMarkdownPreview = (): void => {
     setMarkdownPreview((value) => !value)
   }
-
   // Markdown toggle is enabled only for markdown files.
   const canPreviewMarkdown = (): boolean => isMarkdown(selected())
-
   // External open is enabled for images, videos and host-owned extensions.
   const canOpenExternally = (): boolean => Boolean(selectedImage() || selectedVideo() || selectedExternal())
-
   // Panel keymap commands; titles and binds are localized and ids stay stable for the host.
   const commands = createMemo<KeymapCommand[]>(() => [
     // Navigation keys mirror vim-style j/k and arrows.
@@ -711,21 +650,17 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     cmd("refresh", tr().commands.refresh, "r", refresh),
     cmd("close", tr().commands.close, "q", close),
   ])
-
   // Saving and cancelling are active only while the editor buffer is open.
   const editCommands = createMemo<KeymapCommand[]>(() => [
     cmd("save", tr().commands.save, "ctrl+s", saveEdit),
     cmd("cancel", tr().commands.cancel, "escape", cancelEdit),
   ])
-
   // Controller publishes enabled state and active keymap; the host layer reads these on every key.
   const instance: Controller = {
     enabled: (): boolean => !!editing() || props.panel.focused,
     keys: (): KeymapCommand[] => (editing() ? editCommands() : commands()),
   }
-
   // ── Effects & cleanup ──
-
   // Keep the reactive locale signal in sync with the persisted language key.
   createEffect(
     on(
@@ -733,7 +668,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       (locale) => setLanguage(locale),
     ),
   )
-
   // Reset tree state whenever the host location root changes and preload its listing.
   createEffect(
     on(root, (dir) => {
@@ -744,7 +678,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       loadDir(dir)
     }),
   )
-
   // Clamp the selection when rows shrink so the highlight never falls off the list.
   createEffect(() => {
     const total = rows().length
@@ -752,7 +685,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       setIndex((current) => clampIndex(current, total))
     }
   })
-
   // Leave markdown raw mode when the selected row changes to a different path.
   createEffect(
     on(
@@ -760,7 +692,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       () => setMarkdownPreview(false),
     ),
   )
-
   // Publish the mounted controller for the host keymap layer.
   createEffect(() => setController(instance))
   // Clear the controller on unmount only if this instance is still the active one.
@@ -769,7 +700,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       setController(undefined)
     }
   })
-
   // Keep the selected row visible by scrolling the list when the index moves.
   createEffect(() => {
     const current = index()
@@ -785,13 +715,11 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       scroll.scrollTo(current + 1 - scroll.viewport.height)
     }
   })
-
   // Reading preview() subscribes this effect; reset preview scroll whenever content changes.
   createEffect(() => {
     preview()
     previewScrollRef?.scrollTo(0)
   })
-
   // Free the native syntax style when the panel unmounts.
   onCleanup(() => {
     try {
@@ -800,14 +728,11 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
       logError("warn", "Syntax.cleanup", error)
     }
   })
-
   // Drop the stale textarea reference after the editor subtree unmounts.
   onCleanup(() => {
     editorRef = undefined
   })
-
   // ── Render ──
-
   return (
     <box
       width="100%"
@@ -829,10 +754,8 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
           {projectOpen() ? tr().closeProject : tr().openProject} {tr().closePanel} {tr().language}
         </text>
       </box>
-
       {/* One blank row separates the session header from the project bar. */}
       <box height={1} flexShrink={0} />
-
       {/* Project bar toggles the tree on click and shows the current contextual hint. */}
       <box
         height={1}
@@ -860,7 +783,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
           {hint()}
         </text>
       </box>
-
       {/* Error and saved status banner; hidden when there is no transient status. */}
       <Show when={status()}>
         {(value) => (
@@ -875,7 +797,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
           </box>
         )}
       </Show>
-
       {/* Main split: file tree on the left and file preview/editor on the right. */}
       <box flexGrow={1} minHeight={0} flexDirection="row">
         {/* Tree is shown only while the layout flag is open. */}
@@ -939,7 +860,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
             </Index>
           </scrollbox>
         </Show>
-
         {/* Preview pane appears only while the project is open and the selected row is a file. */}
         <Show when={projectOpen() && selected()?.dir === false}>
           <box
@@ -964,12 +884,10 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
                   {preview().note}
                 </text>
               </box>
-
               {/* Image files render directly through the host image primitive. */}
               <Show when={selectedImage()}>
                 <image source={selected()?.path ?? ""} fit="fit" flexGrow={1} minHeight={0} />
               </Show>
-
               {/* Videos and host-owned files cannot render inline; offer external open instead. */}
               <Show when={selectedVideo() || selectedExternal()}>
                 <box
@@ -994,7 +912,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
                   </text>
                 </box>
               </Show>
-
               {/* Binary files that are not media/external get a simple fallback with the glyph. */}
               <Show when={!selectedImage() && !selectedVideo() && !selectedExternal() && preview().binary}>
                 <box
@@ -1013,12 +930,10 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
                   <text fg={theme.text.muted}>{tr().preview.binaryFile}</text>
                 </box>
               </Show>
-
               {/* Text preview: markdown can render formatted or raw, everything else uses code. */}
               <Show when={!selectedImage() && !preview().binary}>
                 {/* Spacer keeps the preview body clear of the path header. */}
                 <box height={1} flexShrink={0} />
-
                 {/* Scrollbox allows horizontal and vertical movement of large previews. */}
                 <scrollbox
                   ref={setPreviewScrollRef}
@@ -1046,7 +961,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
                 </scrollbox>
               </Show>
             </Show>
-
             {/* Editor replaces the preview while editing; keyed remounts per file buffer. */}
             <Show when={editing()} keyed>
               {(file) => (
@@ -1065,7 +979,6 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
           </box>
         </Show>
       </box>
-
       {/* MCP server status footer lists each server with its connection state. */}
       <box
         flexShrink={0}
@@ -1102,9 +1015,7 @@ function SessionSidebar(props: { context: Plugin.Context; panel: PanelInput }): 
     </box>
   )
 }
-
 // ── Plugin entry ──
-
 // Register the keymap layers, auto-open hooks and slot renderer; keep the default export at the bottom.
 export default Plugin.define({
   id: "sh4dow-file-browser",
@@ -1118,7 +1029,6 @@ export default Plugin.define({
         commands: current?.keys() ?? [],
       }
     })
-
     // Global layer exposes the palette/leader shortcut that opens the panel on demand.
     context.keymap.layer(() => ({
       mode: "global",
@@ -1144,10 +1054,8 @@ export default Plugin.define({
         },
       ],
     }))
-
     // Retry timer used while waiting for the router to land on the target session.
     let retryTimer: ReturnType<typeof setTimeout> | undefined
-
     // Stop any pending open retry.
     const clearRetry = (): void => {
       if (retryTimer) {
@@ -1155,7 +1063,6 @@ export default Plugin.define({
       }
       retryTimer = undefined
     }
-
     // Try opening the panel on the target session route, retrying up to the attempt cap.
     const requestOpen = (sessionID: string): void => {
       // Respect an explicit dismissal of this session.
@@ -1179,13 +1086,11 @@ export default Plugin.define({
       }
       attempt(0)
     }
-
     // Auto-open immediately when the current route is already a session.
     const initialRoute = context.ui.router.current()
     if (initialRoute.type === "session") {
       requestOpen(initialRoute.sessionID)
     }
-
     // Auto-open when the viewed session changes.
     const offViewed = context.data.on("session.viewed", (event) => {
       requestOpen(event.data.sessionID)
@@ -1194,7 +1099,6 @@ export default Plugin.define({
     const offCreated = context.data.on("session.created", (event) => {
       requestOpen(event.data.sessionID)
     })
-
     // Mount the panel component into the host session.panel slot for our route only.
     // biome-ignore format: keep custom component props one per line
     const renderPanel = (panel: PanelInput): JSX.Element => (
@@ -1209,7 +1113,6 @@ export default Plugin.define({
       append: "session.panel",
       render: renderPanel,
     })
-
     // Tear down timers and host subscriptions when the plugin unloads.
     return () => {
       clearRetry()

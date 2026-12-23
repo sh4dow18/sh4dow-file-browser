@@ -1,16 +1,13 @@
 import type { Plugin } from "@opencode/plugin/tui"
 import { extOf, type TreeRow } from "./lib"
-
 // Preview and color category of an extension; an absent kind means generic file handling.
 export type ExtKind = "code" | "data" | "doc" | "external" | "image" | "photo" | "shell" | "video"
 // Per-extension metadata: `icon` is the tree glyph and `kind` selects preview behavior.
 export type ExtSpec = { icon?: string; kind?: ExtKind }
-
 // Nerd Font glyphs for tree rows: closed folder, open folder and generic file fallback.
 export const FOLDER_ICON: string = "\ue5ff"
 export const FOLDER_OPEN_ICON: string = "\ue5fe"
 export const FILE_ICON: string = "\uf15b"
-
 // Extension catalog keyed by lowercase extension (no dot). `icon` overrides the
 // generic file glyph in the tree, while `kind` drives preview behavior and icon
 // color; entries without `kind` stay on plain-text preview with a muted color.
@@ -97,14 +94,12 @@ export const EXTS: Record<string, ExtSpec> = {
   log: { icon: "\u{f0331}" },
   makefile: { icon: "\ue779" },
 }
-
 // Extension sets consumed by tui for preview selection and action gating, derived
 // from EXTS so each kind definition stays single-source.
 export const PHOTO_EXTS: Set<string> = extsOfKind("photo")
 export const VIDEO_EXTS: Set<string> = extsOfKind("video")
 export const EXTERNAL_EXTS: Set<string> = extsOfKind("external")
 export const MARKDOWN_EXTS: Set<string> = extsOfKind("doc")
-
 // Resolves glyph and theme color for a tree row: folders switch open/closed glyphs,
 // files use their extension metadata with a generic muted fallback.
 export const iconFor = (
@@ -138,7 +133,6 @@ export const iconFor = (
     color: kind ? colorByKind[kind] : theme.text.muted,
   }
 }
-
 // Filters EXTS by kind; hoisted as a declaration so the exported sets above can call it during module initialization.
 function extsOfKind(...kinds: ExtKind[]): Set<string> {
   return new Set(

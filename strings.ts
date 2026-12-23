@@ -1,6 +1,5 @@
 // Supported UI locales, keyed by the language value persisted in storage.
 export type Locale = "en" | "es"
-
 // Widen turns literal strings into `string` while preserving function signatures
 // and recursing into nested groups, so each locale can supply any translation
 // that keeps the English catalog shape.
@@ -9,12 +8,10 @@ type Widen<T> = T extends string
   : T extends (...args: infer A) => infer R
     ? (...args: A) => R
     : { [K in keyof T]: Widen<T[K]> }
-
 // Shape every locale catalog must satisfy, derived from the English catalog.
 export type Messages = Widen<typeof en>
 // Keys accepted by error lookups: operation ids used at call sites plus the `default` fallback.
 export type ErrorKey = keyof Messages["errors"]
-
 // English catalog: source of truth for message keys and value kinds; `Messages`
 // widens its literals so translations stay type-checked against the same shape.
 const en = {
@@ -94,7 +91,6 @@ const en = {
     open: "Sh4dow File Browser: open",
   },
 }
-
 // Spanish catalog: `Messages` guarantees it mirrors every key and signature of `en`.
 const es: Messages = {
   // Panel header and primary actions: project open/close, panel close and language toggle.
@@ -173,7 +169,6 @@ const es: Messages = {
     open: "Sh4dow File Browser: abrir",
   },
 }
-
 // Locale lookup table indexed by the persisted language code.
 export const MESSAGES: Record<Locale, Messages> = {
   en,
