@@ -20,7 +20,8 @@
   "main": "tui.tsx",
   "files": [
     "tui.tsx",
-    "src"
+    "src",
+    "tsconfig.json"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
